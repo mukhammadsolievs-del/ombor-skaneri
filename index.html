@@ -63,9 +63,26 @@ main { flex: 1; padding-block: 16px 96px; padding-left: max(16px, env(safe-area-
 .view { display: flex; flex-direction: column; gap: 14px; }
 
 /* scanner */
-.scanbox { background: #000; border-radius: var(--r); overflow: hidden; position: relative; aspect-ratio: 4 / 3; max-width: 100%; display: grid; place-items: center; }
-#reader { width: 100%; }
-#reader video { width: 100% !important; display: block; }
+.scanbox { background: #000; border-radius: var(--r); overflow: hidden; position: relative; width: 100%; max-width: 100%; aspect-ratio: 1 / 1; max-height: 62vh; margin-inline: auto; display: grid; place-items: center; }
+.scanbox video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.aim { position: absolute; inset: 14% 8%; pointer-events: none; }
+.aim i { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; border-radius: 4px; filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); }
+.aim i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.aim i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.aim i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.aim i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.aim .laser { position: absolute; left: 4%; right: 4%; top: 50%; height: 2px; background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
+.aim.hit i { border-color: #3ddc84; }
+.aim.hit .laser { background: #3ddc84; box-shadow: 0 0 10px #3ddc84; }
+@media (prefers-reduced-motion: no-preference) { .aim .laser { animation: sweep 2.2s ease-in-out infinite; } @keyframes sweep { 0%, 100% { top: 12%; } 50% { top: 88%; } } }
+.cam-tools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tool { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.tool svg { width: 22px; height: 22px; }
+.tool[aria-pressed=true] { background: #ffd60a; color: #000; }
+.cam-status { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; font-size: 13px; padding: 5px 12px; border-radius: 99px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
+.zoom { display: flex; align-items: center; gap: 12px; }
+.zoom label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.zoom input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .scan-idle { color: #c9d3da; text-align: center; padding: 24px; display: flex; flex-direction: column; gap: 10px; align-items: center; font-size: 14px; }
 .scan-idle svg { width: 64px; height: 64px; opacity: .8; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -169,15 +186,25 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         </div>
       </div>
       <div class="scanbox" id="scanbox">
-        <div id="reader"></div>
+        <video id="video" playsinline muted autoplay hidden></video>
+        <div class="aim" id="aim" hidden><i></i><i></i><i></i><i></i><b class="laser"></b></div>
+        <div class="cam-tools" id="cam-tools" hidden>
+          <button class="tool" id="btn-torch" type="button" aria-label="Chiroqni yoqish" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10l-2 6H9zM9 9v12h6V9"/><path d="M12 13v3"/></svg></button>
+          <button class="tool" id="btn-switch" type="button" aria-label="Kamerani almashtirish" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button>
+        </div>
+        <div class="cam-status" id="cam-status" hidden>Kodni ramka ichiga keltiring</div>
         <div class="scan-idle" id="scan-idle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>
           <span id="scan-idle-text">Shtrix-kod yoki QR kodni skanerlash uchun kamerani yoqing</span>
         </div>
       </div>
+      <div class="zoom" id="zoom-row" hidden>
+        <label for="zoom">Yaqinlashtirish</label>
+        <input type="range" id="zoom" min="1" max="4" step="0.1" value="1">
+      </div>
       <div class="row">
         <button class="btn primary" id="btn-cam" type="button">Kamerani yoqish</button>
-        <button class="btn" id="btn-photo" type="button">Rasmga olib skanerlash</button>
+        <button class="btn" id="btn-photo" type="button">Rasmdan o'qish</button>
       </div>
       <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
       <form class="manual" id="manual-form">
@@ -185,7 +212,6 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         <button class="btn" type="submit">Tekshirish</button>
       </form>
       <div id="result"></div>
-      <div id="file-reader"></div>
     </section>
 
     <!-- OMBOR -->
@@ -233,7 +259,6 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   </nav>
 </div>
 
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 (function () {
   "use strict";
@@ -453,7 +478,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   }
 
   function nextBtn() {
-    return h("button", { class: "btn primary", type: "button", onclick: () => { $("#result").replaceChildren(); lastCode = ""; resumeCamera(); } }, "Keyingi skaner");
+    return h("button", { class: "btn primary", type: "button", onclick: () => nextScan() }, "Keyingi skaner");
   }
 
   function showFound(p, before) {
@@ -542,7 +567,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         h("p", { class: "hint", text: "Bu kod omborda yo'q va avval qo'shilmagan. Agar mahsulot sizniki bo'lsa, ma'lumotlarini kiritib omborga qo'shing." }),
         h("div", { class: "code", text: code + (format ? "  ·  " + format : "") }),
         form,
-        h("button", { class: "btn", type: "button", onclick: () => { $("#result").replaceChildren(); lastCode = ""; resumeCamera(); toast("Begona deb o'tkazib yuborildi"); } }, "Qo'shmasdan o'tkazib yuborish"),
+        h("button", { class: "btn", type: "button", onclick: () => { nextScan(); toast("Begona deb o'tkazib yuborildi"); } }, "Qo'shmasdan o'tkazib yuborish"),
       ));
     $("#result").replaceChildren(card);
   }
@@ -625,59 +650,240 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   }
   document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
-  // ---------- camera ----------
-  let scanner = null, camState = "off"; // off | running | paused
-  function libOk() { return typeof window.Html5Qrcode === "function"; }
-  async function startCamera() {
-    if (!libOk()) { toast("Skaner kutubxonasi yuklanmadi. Internetni tekshiring."); return; }
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {}
+  // ---------- kod aniqlagich: telefonning o'zidagi (Android ML Kit) yoki ZXing (iPhone, kompyuter) ----------
+  const BD_URL = "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.3/dist/iife/ponyfill.js";
+  let detector = null, detectorKind = "", detectorLoading = null;
+  function getDetector() {
+    if (detector) return Promise.resolve(detector);
+    if (detectorLoading) return detectorLoading;
+    detectorLoading = (async () => {
+      if ("BarcodeDetector" in window) {
+        try {
+          const f = await window.BarcodeDetector.getSupportedFormats();
+          if (f && f.includes("ean_13") && f.includes("qr_code")) {
+            detector = new window.BarcodeDetector({ formats: f }); detectorKind = "native"; return detector;
+          }
+        } catch {}
+      }
+      if (!window.BarcodeDetectionAPI) await loadScript(BD_URL);
+      const BD = window.BarcodeDetectionAPI.BarcodeDetector;
+      const f = await BD.getSupportedFormats();
+      detector = new BD({ formats: f }); detectorKind = "zxing";
+      // ZXing dvigatelini (wasm) shu zahoti yuklab qo'yish
+      const warm = document.createElement("canvas"); warm.width = warm.height = 8;
+      detector.detect(warm).catch(() => {});
+      return detector;
+    })();
+    detectorLoading.catch(() => { detectorLoading = null; });
+    return detectorLoading;
+  }
+  const fmtName = (f) => String(f || "").replace(/_/g, "-").toUpperCase();
+  // Bir xil mahsulot har qanday telefonda bir xil kod bilan saqlansin: UPC-A (12 xona) -> EAN-13 ko'rinishi (oldiga 0)
+  function normCode(v, f) {
+    const s = String(v || "").trim();
+    if (f === "upc_a" && /^\d{12}$/.test(s)) return "0" + s;
+    if (f === "upc_e" && /^\d{8}$/.test(s)) {
+      const d = s.split(""), [n, a, b, c, e, g, k, chk] = d;
+      const mid = k <= "2" ? a + b + k + "0000" + c + e + g
+        : k === "3" ? a + b + c + "00000" + e + g
+        : k === "4" ? a + b + c + e + "00000" + g
+        : a + b + c + e + g + "0000" + k;
+      return "0" + n + mid + chk;
+    }
+    return s;
+  }
+  // "Keyingi skaner"dan keyin kamera oldida qolgan o'sha kodni qayta o'qimaslik:
+  // u ko'rinishdan 1.5 soniya yo'qolgandan keyingina yana o'qiladi.
+  let holdCode = "", holdUntil = 0;
+  function nextScan() {
+    $("#result").replaceChildren();
+    holdCode = lastCode; holdUntil = Date.now() + 1500;
+    lastCode = "";
+    resumeCamera();
+  }
+  function pickBest(res) {
+    const ok = (res || []).filter((r) => r && r.rawValue);
+    if (!ok.length) return null;
+    const area = (r) => (r.boundingBox ? r.boundingBox.width * r.boundingBox.height : 0);
+    return ok.sort((a, b) => area(b) - area(a))[0];
+  }
+  function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {} }
+
+  // ---------- kamera ----------
+  const video = $("#video");
+  const canvas = document.createElement("canvas");
+  const ctx2 = canvas.getContext("2d", { willReadFrequently: true });
+  let stream = null, track = null, camState = "off"; // off | running | paused
+  let loopTimer = 0, frameN = 0, cams = [], torchOn = false, resumeOnShow = false;
+  const LS_CAM = "ombor.cam.v1";
+
+  function setStatus(t) { $("#cam-status").textContent = t; }
+
+  // Kadrni canvasga chizish: crop = markaz qismi to'liq aniqlikda, boost = kulrang + kuchli kontrast (xira kodlar uchun)
+  const canFilter = "filter" in ctx2;
+  function drawFrame(img, w, h, crop, boost) {
+    let sx = 0, sy = 0, sw = w, sh = h, s;
+    if (crop) { sw = Math.round(w * 0.7); sh = Math.round(h * 0.5); sx = (w - sw) / 2; sy = (h - sh) / 2; s = 1; }
+    else s = Math.min(1, 1280 / Math.max(w, h));
+    canvas.width = Math.round(sw * s); canvas.height = Math.round(sh * s);
+    if (boost && canFilter) ctx2.filter = "grayscale(1) contrast(1.8)";
+    ctx2.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    if (canFilter) ctx2.filter = "none";
+    if (boost && !canFilter) {
+      const id = ctx2.getImageData(0, 0, canvas.width, canvas.height), d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        let v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 - 128) * 1.8 + 128;
+        v = v < 0 ? 0 : v > 255 ? 255 : v;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx2.putImageData(id, 0, 0);
+    }
+  }
+  function showIdle(text) {
+    $("#scan-idle").hidden = false; $("#scan-idle-text").textContent = text;
+    video.hidden = true; $("#aim").hidden = true; $("#cam-tools").hidden = true; $("#cam-status").hidden = true; $("#zoom-row").hidden = true;
+  }
+  function stopStream() {
+    clearTimeout(loopTimer);
+    if (stream) stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+    stream = null; track = null;
+    try { video.srcObject = null; } catch {}
+  }
+  function openStream(deviceId) {
+    const v = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    if (deviceId) v.deviceId = { exact: deviceId }; else v.facingMode = { ideal: "environment" };
+    return navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+  }
+  async function tuneTrack() {
+    const caps = (track.getCapabilities && track.getCapabilities()) || {};
+    if (caps.focusMode && caps.focusMode.includes("continuous")) { try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch {} }
+    torchOn = false; $("#btn-torch").setAttribute("aria-pressed", "false"); $("#btn-torch").hidden = !caps.torch;
+    const z = $("#zoom");
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 8); z.step = caps.zoom.step || 0.1;
+      z.value = (track.getSettings().zoom) || caps.zoom.min; $("#zoom-row").hidden = false;
+    } else $("#zoom-row").hidden = true;
+  }
+  async function listCameras() {
+    try { cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch { cams = []; }
+    $("#btn-switch").hidden = cams.length < 2;
+  }
+  async function startCamera(deviceId) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      showIdle(window.isSecureContext === false ? "Kamera faqat https:// manzilda ishlaydi." : "Bu brauzer kamerani qo'llab-quvvatlamaydi. «Rasmdan o'qish» tugmasidan foydalaning.");
+      return;
+    }
+    unlockAudio();
     $("#btn-cam").disabled = true;
+    $("#scan-idle").hidden = false; $("#scan-idle-text").textContent = "Kamera ochilmoqda…";
+    getDetector().catch(() => {});
+    stopStream();
     try {
-      scanner = scanner || new Html5Qrcode("reader", { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-      await scanner.start({ facingMode: "environment" }, {
-        fps: 12,
-        qrbox: (w, hgt) => ({ width: Math.floor(w * 0.86), height: Math.floor(Math.min(hgt * 0.7, w * 0.6)) }),
-        aspectRatio: 1.333,
-      }, (text, res) => handleCode(text, res && res.result && res.result.format && res.result.format.formatName), () => {});
+      const saved = deviceId || lsGet(LS_CAM, "");
+      try { stream = await openStream(saved || null); }
+      catch (e) { if (saved && e && e.name !== "NotAllowedError") stream = await openStream(null); else throw e; }
+      track = stream.getVideoTracks()[0];
+      video.srcObject = stream; video.hidden = false;
+      await video.play().catch(() => {});
+      await tuneTrack();
+      await listCameras();
+      if (deviceId) lsSet(LS_CAM, deviceId);
       camState = "running";
-      $("#scan-idle").hidden = true;
+      $("#scan-idle").hidden = true; $("#aim").hidden = false; $("#cam-tools").hidden = false; $("#cam-status").hidden = false;
+      setStatus(detector ? "Kodni ramka ichiga keltiring" : "Skaner tayyorlanmoqda…");
       $("#btn-cam").textContent = "Kamerani o'chirish";
+      scheduleScan(200);
     } catch (e) {
-      camState = "off";
-      $("#scan-idle").hidden = false;
-      $("#scan-idle-text").textContent = "Kamera ochilmadi. Brauzerga kamera ruxsatini bering yoki «Rasmga olib skanerlash» tugmasidan foydalaning.";
+      stopStream(); camState = "off";
+      const n = e && e.name;
+      showIdle(n === "NotAllowedError" ? "Kameraga ruxsat berilmadi. Brauzer sozlamalarida shu sayt uchun kamerani yoqing va sahifani yangilang."
+        : n === "NotFoundError" || n === "OverconstrainedError" ? "Kamera topilmadi."
+        : n === "NotReadableError" ? "Kamera boshqa ilovada band. O'sha ilovani yopib, qayta urinib ko'ring."
+        : "Kamera ochilmadi. Qayta urinib ko'ring yoki «Rasmdan o'qish» tugmasidan foydalaning.");
+      $("#btn-cam").textContent = "Kamerani yoqish";
     } finally { $("#btn-cam").disabled = false; }
   }
-  async function stopCamera() {
-    try { if (scanner && camState !== "off") await scanner.stop(); } catch {}
-    camState = "off";
-    $("#scan-idle").hidden = false;
-    $("#scan-idle-text").textContent = "Shtrix-kod yoki QR kodni skanerlash uchun kamerani yoqing";
+  function stopCamera() {
+    stopStream(); camState = "off";
+    showIdle("Shtrix-kod yoki QR kodni skanerlash uchun kamerani yoqing");
     $("#btn-cam").textContent = "Kamerani yoqish";
   }
-  function pauseCamera() { if (scanner && camState === "running") { try { scanner.pause(true); camState = "paused"; } catch {} } }
-  function resumeCamera() { if (scanner && camState === "paused") { try { scanner.resume(); camState = "running"; } catch {} } }
-  $("#btn-cam").addEventListener("click", () => (camState === "off" ? startCamera() : stopCamera()));
+  function pauseCamera() { if (camState === "running") { camState = "paused"; clearTimeout(loopTimer); try { video.pause(); } catch {} } }
+  function resumeCamera() { if (camState === "paused" && stream) { camState = "running"; video.play().catch(() => {}); scheduleScan(300); } }
 
-  // photo fallback (works where live camera is not allowed)
-  $("#btn-photo").addEventListener("click", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {} $("#photo-input").click(); });
+  function scheduleScan(ms) { clearTimeout(loopTimer); if (camState === "running") loopTimer = setTimeout(scanFrame, ms); }
+  async function scanFrame() {
+    if (camState !== "running") return;
+    if (video.readyState < 2 || !video.videoWidth) return scheduleScan(150);
+    let det;
+    try { det = await getDetector(); }
+    catch { setStatus("Skaner yuklanmadi — internetni tekshiring"); return scheduleScan(3000); }
+    if ($("#cam-status").textContent !== "Kodni ramka ichiga keltiring") setStatus("Kodni ramka ichiga keltiring");
+    try {
+      let src = video;
+      frameN++;
+      if (detectorKind !== "native" || frameN % 3 === 0) {
+        // navbat bilan: butun kadr / markaz (kichik, uzoqdagi kodlar) / ikkalasi kontrast bilan (xira kadrlar)
+        const mode = frameN % 4;
+        drawFrame(video, video.videoWidth, video.videoHeight, mode === 1 || mode === 3, mode >= 2);
+        src = canvas;
+      }
+      const best = pickBest(await det.detect(src));
+      if (best && camState === "running") {
+        const code = normCode(best.rawValue, best.format), now = Date.now();
+        if (code === holdCode && now < holdUntil) holdUntil = now + 1500;
+        else {
+          holdCode = "";
+          const aim = $("#aim"); aim.classList.add("hit"); setTimeout(() => aim.classList.remove("hit"), 700);
+          await handleCode(code, fmtName(best.format));
+        }
+      }
+    } catch {}
+    scheduleScan(detectorKind === "native" ? 80 : 40);
+  }
+
+  $("#btn-cam").addEventListener("click", () => (camState === "off" ? startCamera() : stopCamera()));
+  $("#btn-switch").addEventListener("click", async () => {
+    if (!cams.length) return;
+    const cur = track && track.getSettings().deviceId;
+    const i = cams.findIndex((c) => c.deviceId === cur);
+    const next = cams[(i + 1) % cams.length];
+    await startCamera(next.deviceId);
+    toast(next.label ? "Kamera: " + next.label : "Kamera almashtirildi");
+  });
+  $("#btn-torch").addEventListener("click", async () => {
+    if (!track) return;
+    try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $("#btn-torch").setAttribute("aria-pressed", String(torchOn)); }
+    catch { toast("Chiroqni yoqib bo'lmadi"); }
+  });
+  $("#zoom").addEventListener("input", () => { if (track) track.applyConstraints({ advanced: [{ zoom: Number($("#zoom").value) }] }).catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (camState !== "off") { resumeOnShow = camState === "running"; stopCamera(); } }
+    else if (resumeOnShow) { resumeOnShow = false; if (!$("#view-scan").hidden && !$("#result").childElementCount) startCamera(); }
+  });
+
+  // ---------- rasmdan o'qish ----------
+  $("#btn-photo").addEventListener("click", () => { unlockAudio(); getDetector().catch(() => {}); $("#photo-input").click(); });
   $("#photo-input").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    if (!libOk()) { toast("Skaner kutubxonasi yuklanmadi"); return; }
-    const fr = new Html5Qrcode("file-reader", { verbose: false });
+    toast("Rasm tekshirilmoqda…");
     try {
-      if (typeof fr.scanFileV2 === "function") {
-        const r = await fr.scanFileV2(file, false);
-        lastCode = "";
-        await handleCode(r.decodedText, r.result && r.result.format && r.result.format.formatName);
-      } else {
-        lastCode = "";
-        await handleCode(await fr.scanFile(file, false));
+      const det = await getDetector();
+      const bmp = await createImageBitmap(file);
+      let best = pickBest(await det.detect(bmp));
+      for (const [crop, boost] of [[false, false], [false, true], [true, false], [true, true]]) {
+        if (best) break;
+        drawFrame(bmp, bmp.width, bmp.height, crop, boost);
+        best = pickBest(await det.detect(canvas));
       }
-    } catch { toast("Rasmda kod topilmadi. Kodga yaqinroq va aniq qilib suratga oling."); }
-    finally { try { fr.clear(); } catch {} }
+      if (!best) throw new Error("none");
+      lastCode = "";
+      await handleCode(normCode(best.rawValue, best.format), fmtName(best.format));
+    } catch (err) {
+      toast(detector ? "Rasmda kod topilmadi. Kodga yaqinroq va aniq qilib suratga oling." : "Skaner yuklanmadi — internetni tekshiring");
+    }
   });
 
   $("#manual-form").addEventListener("submit", (e) => {
@@ -749,6 +955,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   });
 
   store.init();
+  // skaner modulini oldindan yuklab qo'yish, birinchi kod tez o'qilsin
+  setTimeout(() => getDetector().catch(() => {}), 400);
 })();
 </script>
 
