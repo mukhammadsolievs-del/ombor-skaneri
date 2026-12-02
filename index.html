@@ -141,6 +141,11 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--head); color: var(--head-ink);
   padding: 10px 16px; border-radius: 99px; font-size: 14px; max-width: calc(100% - 32px); }
 #file-reader { display: none; }
+#share { display: flex; flex-direction: column; gap: 10px; }
+.sharebox { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.sharebox img { background: #fff; border-radius: 8px; padding: 6px; flex: none; max-width: 100%; height: auto; }
+.sharetext { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.sharetext .code { font-size: 12px; width: 100%; }
 @media (prefers-reduced-motion: no-preference) { .result { animation: pop .18s ease-out; } @keyframes pop { from { transform: scale(.98); opacity: .6; } } }
 </style>
 
@@ -153,6 +158,16 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   <main>
     <!-- SKANER -->
     <section class="view" id="view-scan">
+      <div class="result new" id="join" hidden>
+        <div class="band">Telefon omborga ulanmagan</div>
+        <div class="body">
+          <p class="hint">Umumiy omborni ko'rish uchun ulanish havolasini oching yoki boshqa telefondagi «Telefon ulash» QR kodini shu skaner bilan o'qing. Ombor kodini qo'lda ham kiritish mumkin.</p>
+          <form class="manual" id="join-form">
+            <input type="text" id="join-code" placeholder="Ombor kodi yoki havola" autocomplete="off" aria-label="Ombor kodi yoki havola">
+            <button class="btn warnb" type="submit">Ulanish</button>
+          </form>
+        </div>
+      </div>
       <div class="scanbox" id="scanbox">
         <div id="reader"></div>
         <div class="scan-idle" id="scan-idle">
@@ -182,6 +197,17 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       </div>
       <input type="search" id="search" placeholder="Nomi, kodi yoki toifasi bo'yicha qidirish" aria-label="Qidirish">
       <div id="stock-list"></div>
+      <div id="share" hidden>
+        <h2 class="sec">Telefon ulash</h2>
+        <div class="sharebox">
+          <img id="share-qr" alt="Omborga ulanish QR kodi" width="180" height="180">
+          <div class="sharetext">
+            <p class="hint">Boshqa telefonda shu QR kodni kamera bilan skanerlang yoki havolani yuboring. U ham shu omborni ko'radi va o'zgartira oladi.</p>
+            <div class="code" id="share-link"></div>
+            <button class="btn small" id="btn-copy" type="button">Havolani nusxalash</button>
+          </div>
+        </div>
+      </div>
       <h2 class="sec">Ma'lumotlar</h2>
       <div class="row">
         <button class="btn" id="btn-csv" type="button">Excel (CSV) yuklab olish</button>
@@ -215,6 +241,31 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   const UNITS = ["dona", "kg", "litr", "metr", "quti", "pachka"];
   const LS_PRODUCTS = "ombor.products.v1";
   const LS_LOG = "ombor.log.v1";
+  const LS_OMBOR = "ombor.id.v1";
+
+  // Umumiy ombor (Firebase Firestore). Firebase konsolidagi "Web app" sozlamasini shu yerga qo'ying.
+  // null bo'lsa, ma'lumotlar faqat shu telefonda saqlanadi.
+  const FIREBASE_CONFIG = null;
+  const FB_VER = "10.12.2";
+  const OMBOR_RE = /^[A-Za-z0-9]{20,40}$/;
+
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+  }
+  function omborId() {
+    const m = location.hash.match(/^#o-([A-Za-z0-9]{20,40})$/);
+    if (m) { lsSet(LS_OMBOR, m[1]); try { history.replaceState(null, "", location.pathname + location.search); } catch {} return m[1]; }
+    const v = lsGet(LS_OMBOR, "");
+    return OMBOR_RE.test(v) ? v : "";
+  }
+  const joinLink = (id) => location.origin + location.pathname + "#o-" + id;
+  function extractOmbor(text) {
+    const s = String(text || "").trim();
+    const m = s.match(/#o-([A-Za-z0-9]{20,40})$/);
+    if (m) return m[1];
+    return OMBOR_RE.test(s) ? s : "";
+  }
+  function joinOmbor(id) { lsSet(LS_OMBOR, id); location.reload(); }
 
   // ---------- helpers ----------
   function h(tag, attrs, ...kids) {
@@ -275,12 +326,13 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // ---------- storage: shared cloud db when available, otherwise this phone ----------
   const store = {
-    map: new Map(), db: null, mode: "local", chains: new Map(),
+    map: new Map(), db: null, col: null, mode: "local", chains: new Map(),
+    ref(id) { return this.mode === "firebase" ? this.col.doc(id) : this.db.collection("products").doc(id); },
     async init() {
       for (const p of lsGet(LS_PRODUCTS, [])) if (p && p.code) this.map.set(idFor(p.code), p);
       setSync("local");
       renderAll();
-      if (!(window.claude && typeof window.claude.use === "function")) return;
+      if (!(window.claude && typeof window.claude.use === "function")) { if (FIREBASE_CONFIG) await this.initFirebase(); return; }
       let db = null;
       try { db = await window.claude.use("db"); } catch {}
       if (!db) return;
@@ -295,6 +347,39 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         renderAll();
       }, (e) => { clearTimeout(timer); setSync("error"); toast("Ombor bilan aloqa uzildi: " + (e && e.code || "")); });
     },
+    async initFirebase() {
+      const oid = omborId();
+      if (!oid) { setSync("nojoin"); $("#join").hidden = false; return; }
+      try {
+        await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
+        await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore-compat.js`);
+      } catch { setSync("error"); toast("Umumiy omborga ulanib bo'lmadi. Internetni tekshirib, sahifani yangilang."); return; }
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      const fs = firebase.firestore();
+      try { await fs.enablePersistence({ synchronizeTabs: true }); } catch {}
+      const local = this.all();
+      this.col = fs.collection("omborlar").doc(oid).collection("products");
+      this.mode = "firebase"; this.map = new Map();
+      setSync("loading"); renderAll(); showShare(oid);
+      const timer = setTimeout(() => setSync("slow"), 10000);
+      let migrated = false;
+      this.col.onSnapshot({ includeMetadataChanges: true }, (snap) => {
+        const m = new Map();
+        for (const d of snap.docs) { const p = d.data(); if (p && p.code) m.set(d.id, p); }
+        this.map = m;
+        if (!snap.metadata.fromCache) {
+          clearTimeout(timer); setSync("cloud");
+          // shu telefonda oldin saqlangan mahsulotlarni umumiy omborga bir marta ko'chirish
+          if (!migrated && local.length && !lsGet("ombor.migrated." + oid, false)) {
+            migrated = true; lsSet("ombor.migrated." + oid, true);
+            const add = local.filter((p) => !m.has(idFor(p.code)));
+            add.forEach((p) => this.put(p).catch(() => {}));
+            if (add.length) toast(`${add.length} ta mahsulot umumiy omborga ko'chirildi`);
+          }
+        }
+        renderAll();
+      }, (e) => { clearTimeout(timer); setSync("error"); toast("Umumiy ombor bilan aloqa uzildi: " + (e && e.code || "")); });
+    },
     get(code) { return this.map.get(idFor(code)) || null; },
     all() { return [...this.map.values()]; },
     async put(p) {
@@ -303,7 +388,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       renderAll();
       if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); return; }
       const prev = this.chains.get(id) || Promise.resolve();
-      const next = prev.catch(() => {}).then(() => this.db.collection("products").doc(id).set(p));
+      const next = prev.catch(() => {}).then(() => this.ref(id).set(p));
       this.chains.set(id, next);
       try { await next; } catch (e) { toast(e && e.code === "quota_exceeded" ? "Ombor to'lgan: eski mahsulotlarni o'chiring" : "Saqlab bo'lmadi, qayta urinib ko'ring"); throw e; }
     },
@@ -312,7 +397,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       this.map.delete(id);
       renderAll();
       if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); return; }
-      try { await this.db.collection("products").doc(id).delete(); } catch { toast("O'chirib bo'lmadi"); }
+      try { await this.ref(id).delete(); } catch { toast("O'chirib bo'lmadi"); }
     },
   };
   function setSync(s) {
@@ -322,6 +407,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     else if (s === "loading") { txt.textContent = "Yuklanmoqda…"; dot.classList.add("warn"); }
     else if (s === "slow") { txt.textContent = "Aloqa sekin"; dot.classList.add("warn"); }
     else if (s === "error") { txt.textContent = "Aloqa yo'q"; dot.classList.add("warn"); }
+    else if (s === "nojoin") { txt.textContent = "Omborga ulanmagan"; dot.classList.add("warn"); }
     else { txt.textContent = "Umumiy ombor"; dot.classList.add("on"); }
   }
 
@@ -334,6 +420,11 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   async function handleCode(raw, format) {
     const code = String(raw || "").trim();
     if (!code) return;
+    const joinId = FIREBASE_CONFIG && extractOmbor(code);
+    if (joinId && /#o-/.test(code)) {
+      if (joinId === lsGet(LS_OMBOR, "")) { toast("Bu telefon allaqachon shu omborga ulangan"); return; }
+      toast("Omborga ulanmoqda…"); joinOmbor(joinId); return;
+    }
     const now = Date.now();
     if (code === lastCode && now - lastAt < 2500) return;
     lastCode = code; lastAt = now;
@@ -625,6 +716,29 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       }
       renderAll(); toast(`${n} ta mahsulot tiklandi`);
     } catch { toast("Fayl o'qilmadi: bu ombor zaxira nusxasi emas"); }
+  });
+
+  // ---------- telefon ulash ----------
+  async function showShare(oid) {
+    const link = joinLink(oid);
+    $("#share").hidden = false;
+    $("#share-link").textContent = link;
+    try {
+      if (typeof window.qrcode !== "function") await loadScript("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js");
+      const qr = window.qrcode(0, "M"); qr.addData(link); qr.make();
+      $("#share-qr").src = qr.createDataURL(6, 2);
+    } catch { $("#share-qr").hidden = true; }
+  }
+  $("#btn-copy").addEventListener("click", async () => {
+    const link = $("#share-link").textContent;
+    try { await navigator.clipboard.writeText(link); toast("Havola nusxalandi"); }
+    catch { const r = document.createRange(); r.selectNodeContents($("#share-link")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Havolani belgilab nusxalang"); }
+  });
+  $("#join-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = extractOmbor($("#join-code").value);
+    if (!id) { toast("Ombor kodi noto'g'ri"); return; }
+    joinOmbor(id);
   });
 
   store.init();
