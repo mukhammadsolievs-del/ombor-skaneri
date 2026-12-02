@@ -721,18 +721,21 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // Kadrni canvasga chizish: crop = markaz qismi to'liq aniqlikda, boost = kulrang + kuchli kontrast (xira kodlar uchun)
   const canFilter = "filter" in ctx2;
-  function drawFrame(img, w, h, crop, boost) {
+  // mode: [crop, kontrast (0 = yo'q), o'lcham]
+  const MODES = [[false, 3, 1], [true, 3, 1], [false, 0, 1], [false, 2.5, 0.5], [true, 0, 1]];
+  function drawFrame(img, w, h, crop, boost, scale) {
     let sx = 0, sy = 0, sw = w, sh = h, s;
     if (crop) { sw = Math.round(w * 0.7); sh = Math.round(h * 0.5); sx = (w - sw) / 2; sy = (h - sh) / 2; s = 1; }
     else s = Math.min(1, 1280 / Math.max(w, h));
+    s *= scale || 1;
     canvas.width = Math.round(sw * s); canvas.height = Math.round(sh * s);
-    if (boost && canFilter) ctx2.filter = "grayscale(1) contrast(1.8)";
+    if (boost && canFilter) ctx2.filter = `grayscale(1) contrast(${boost})`;
     ctx2.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     if (canFilter) ctx2.filter = "none";
     if (boost && !canFilter) {
       const id = ctx2.getImageData(0, 0, canvas.width, canvas.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) {
-        let v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 - 128) * 1.8 + 128;
+        let v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114 - 128) * boost + 128;
         v = v < 0 ? 0 : v > 255 ? 255 : v;
         d[i] = d[i + 1] = d[i + 2] = v;
       }
@@ -823,9 +826,9 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       let src = video;
       frameN++;
       if (detectorKind !== "native" || frameN % 3 === 0) {
-        // navbat bilan: butun kadr / markaz (kichik, uzoqdagi kodlar) / ikkalasi kontrast bilan (xira kadrlar)
-        const mode = frameN % 4;
-        drawFrame(video, video.videoWidth, video.videoHeight, mode === 1 || mode === 3, mode >= 2);
+        // navbat bilan: butun kadr / markaz (kichik, uzoqdagi kodlar) / kuchli kontrast (xira, kulrang fon) / kichraytirilgan
+        const [crop, boost, scale] = MODES[frameN % MODES.length];
+        drawFrame(video, video.videoWidth, video.videoHeight, crop, boost, scale);
         src = canvas;
       }
       const best = pickBest(await det.detect(src));
@@ -873,9 +876,9 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       const det = await getDetector();
       const bmp = await createImageBitmap(file);
       let best = pickBest(await det.detect(bmp));
-      for (const [crop, boost] of [[false, false], [false, true], [true, false], [true, true]]) {
+      for (const [crop, boost, scale] of MODES) {
         if (best) break;
-        drawFrame(bmp, bmp.width, bmp.height, crop, boost);
+        drawFrame(bmp, bmp.width, bmp.height, crop, boost, scale);
         best = pickBest(await det.detect(canvas));
       }
       if (!best) throw new Error("none");
