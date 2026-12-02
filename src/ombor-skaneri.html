@@ -1,0 +1,625 @@
+<title>Ombor Skaneri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#1d2a33">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one-screen mobile app — header, scrolling view, fixed bottom tab bar. Warehouse label aesthetic: steel ground, mono codes, signal colours for status. */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --ink: #17222a;
+  --muted: #5c6b76;
+  --line: #d5dce1;
+  --accent: #1f5f8b;
+  --accent-ink: #ffffff;
+  --ok: #1d7a46;
+  --ok-bg: #e3f3e9;
+  --new: #b85a00;
+  --new-bg: #fdeedd;
+  --danger: #b3261e;
+  --head: #1d2a33;
+  --head-ink: #f2f5f7;
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
+  --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
+  --danger: #ff8a80; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
+  --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
+  --danger: #ff8a80; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { max-width: 560px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--head); color: var(--head-ink);
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header.top h1 { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.sync { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #8a99a3; }
+.dot.on { background: #5cc98a; } .dot.warn { background: #f0a050; }
+
+main { flex: 1; padding-block: 16px 96px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.view { display: flex; flex-direction: column; gap: 14px; }
+
+/* scanner */
+.scanbox { background: #000; border-radius: var(--r); overflow: hidden; position: relative; aspect-ratio: 4 / 3; max-width: 100%; display: grid; place-items: center; }
+#reader { width: 100%; }
+#reader video { width: 100% !important; display: block; }
+.scan-idle { color: #c9d3da; text-align: center; padding: 24px; display: flex; flex-direction: column; gap: 10px; align-items: center; font-size: 14px; }
+.scan-idle svg { width: 64px; height: 64px; opacity: .8; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > * { flex: 1 1 140px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 12px 14px; border-radius: var(--r); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.ok { background: var(--ok); color: #fff; border-color: transparent; }
+.btn.warnb { background: var(--new); color: #fff; border-color: transparent; }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn.small { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.manual { display: flex; gap: 8px; }
+.manual input { flex: 1; min-width: 0; }
+input[type=text], input[type=number], input[type=search], select, textarea {
+  width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 11px 12px; min-height: 46px; }
+textarea { min-height: 70px; resize: vertical; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+/* result card */
+.result { border-radius: var(--r); background: var(--surface); border: 2px solid var(--line); overflow: hidden; }
+.result .band { padding: 12px 14px; display: flex; align-items: center; gap: 10px; font: 800 17px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.result.found { border-color: var(--ok); } .result.found .band { background: var(--ok-bg); color: var(--ok); }
+.result.new { border-color: var(--new); } .result.new .band { background: var(--new-bg); color: var(--new); }
+.band svg { width: 26px; height: 26px; flex: none; }
+.result .body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.code { font-family: var(--f-mono); font-size: 14px; background: var(--bg); border-radius: 6px; padding: 6px 8px; word-break: break-all; }
+.pname { font: 600 20px/1.25 var(--f-body); margin: 0; overflow-wrap: anywhere; }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.qty { display: flex; align-items: center; gap: 10px; }
+.qty b { font: 800 26px/1 var(--f-display); min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
+.qty .btn { min-width: 48px; font-size: 20px; }
+
+/* form */
+form.pform { display: flex; flex-direction: column; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 > * { min-width: 0; }
+
+/* list */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.stat b { display: block; font: 800 22px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+.list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; width: 100%; }
+.item:last-child { border-bottom: 0; }
+.item .n { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.item .c { font-family: var(--f-mono); font-size: 12px; color: var(--muted); word-break: break-all; min-width: 0; }
+.item .q { grid-row: 1 / span 2; grid-column: 2; align-self: center; text-align: right; font-variant-numeric: tabular-nums; }
+.item .q b { font: 800 18px/1 var(--f-display); display: block; }
+.item .q span { font-size: 12px; color: var(--muted); }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+.pill.found { background: var(--ok-bg); color: var(--ok); } .pill.new { background: var(--new-bg); color: var(--new); }
+.empty { text-align: center; color: var(--muted); padding: 28px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); }
+h2.sec { margin: 4px 0 0; font: 800 15px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+/* tabs */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+nav.tabs button { border: 0; background: transparent; padding: 8px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button[aria-selected=true] { color: var(--accent); }
+
+/* sheet */
+.sheet-wrap { position: fixed; inset: 0; z-index: 20; background: rgba(5, 10, 14, .55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 92%; overflow: auto; border-radius: 16px 16px 0 0;
+  padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 12px; }
+.sheet h3 { margin: 0; font: 800 18px/1.2 var(--f-display); text-transform: uppercase; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--head); color: var(--head-ink);
+  padding: 10px 16px; border-radius: 99px; font-size: 14px; max-width: calc(100% - 32px); }
+#file-reader { display: none; }
+@media (prefers-reduced-motion: no-preference) { .result { animation: pop .18s ease-out; } @keyframes pop { from { transform: scale(.98); opacity: .6; } } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <h1>Ombor skaneri</h1>
+    <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text">Yuklanmoqda…</span></div>
+  </header>
+
+  <main>
+    <!-- SKANER -->
+    <section class="view" id="view-scan">
+      <div class="scanbox" id="scanbox">
+        <div id="reader"></div>
+        <div class="scan-idle" id="scan-idle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>
+          <span id="scan-idle-text">Shtrix-kod yoki QR kodni skanerlash uchun kamerani yoqing</span>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btn-cam" type="button">Kamerani yoqish</button>
+        <button class="btn" id="btn-photo" type="button">Rasmga olib skanerlash</button>
+      </div>
+      <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+      <form class="manual" id="manual-form">
+        <input type="text" id="manual-code" placeholder="Kodni qo'lda kiriting" inputmode="text" autocomplete="off" aria-label="Kodni qo'lda kiriting">
+        <button class="btn" type="submit">Tekshirish</button>
+      </form>
+      <div id="result"></div>
+      <div id="file-reader"></div>
+    </section>
+
+    <!-- OMBOR -->
+    <section class="view" id="view-stock" hidden>
+      <div class="stats">
+        <div class="stat"><b id="st-items">0</b><span>Mahsulot turi</span></div>
+        <div class="stat"><b id="st-qty">0</b><span>Jami miqdor</span></div>
+        <div class="stat"><b id="st-value">0</b><span>Qiymati, so'm</span></div>
+      </div>
+      <input type="search" id="search" placeholder="Nomi, kodi yoki toifasi bo'yicha qidirish" aria-label="Qidirish">
+      <div id="stock-list"></div>
+      <h2 class="sec">Ma'lumotlar</h2>
+      <div class="row">
+        <button class="btn" id="btn-csv" type="button">Excel (CSV) yuklab olish</button>
+        <button class="btn" id="btn-json" type="button">Zaxira nusxa (JSON)</button>
+      </div>
+      <button class="btn" id="btn-import" type="button">Zaxira nusxadan tiklash</button>
+      <input type="file" id="import-input" accept="application/json,.json" hidden>
+    </section>
+
+    <!-- TARIX -->
+    <section class="view" id="view-log" hidden>
+      <div id="log-list"></div>
+      <button class="btn danger" id="btn-clear-log" type="button">Tarixni tozalash</button>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <div class="in">
+      <button role="tab" data-tab="scan" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 9v6M10.5 9v6M14 9v6M17 9v6"/></svg>Skaner</button>
+      <button role="tab" data-tab="stock" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-5 9 5v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M7 20v-7h10v7M7 16h10"/></svg>Ombor</button>
+      <button role="tab" data-tab="log" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Tarix</button>
+    </div>
+  </nav>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const UNITS = ["dona", "kg", "litr", "metr", "quti", "pachka"];
+  const LS_PRODUCTS = "ombor.products.v1";
+  const LS_LOG = "ombor.log.v1";
+
+  // ---------- helpers ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+    return el;
+  }
+  function cyrb53(str, seed = 0) {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const idFor = (code) => "p-" + cyrb53(code).toString(36) + "-" + code.length;
+  const num = (n) => (Number(n) || 0).toLocaleString("ru-RU").replace(/,/g, " ");
+  function when(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts), p = (x) => String(x).padStart(2, "0");
+    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function lsGet(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  let toastTimer;
+  function toast(msg) {
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+    const t = h("div", { class: "toast", role: "status", text: msg });
+    document.body.append(t);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+  }
+  const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+  const ICON_NEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l10 18H2z"/><path d="M12 10v4.5M12 17.5v.5"/></svg>';
+  function svg(markup) { const t = document.createElement("template"); t.innerHTML = markup; return t.content.firstChild; }
+
+  // ---------- feedback ----------
+  let actx;
+  function beep(kind) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const tones = kind === "found" ? [[1320, 0, .09], [1760, .12, .09]] : [[440, 0, .32]];
+      for (const [f, at, dur] of tones) {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.frequency.value = f; o.type = "square"; g.gain.value = .06;
+        o.connect(g); g.connect(actx.destination);
+        o.start(actx.currentTime + at); o.stop(actx.currentTime + at + dur);
+      }
+    } catch {}
+    try { navigator.vibrate && navigator.vibrate(kind === "found" ? [60, 60, 60] : [300]); } catch {}
+  }
+
+  // ---------- storage: shared cloud db when available, otherwise this phone ----------
+  const store = {
+    map: new Map(), db: null, mode: "local", chains: new Map(),
+    async init() {
+      for (const p of lsGet(LS_PRODUCTS, [])) if (p && p.code) this.map.set(idFor(p.code), p);
+      setSync("local");
+      renderAll();
+      if (!(window.claude && typeof window.claude.use === "function")) return;
+      let db = null;
+      try { db = await window.claude.use("db"); } catch {}
+      if (!db) return;
+      this.db = db; this.mode = "cloud"; this.map = new Map();
+      setSync("loading"); renderAll();
+      const timer = setTimeout(() => setSync("slow"), 10000);
+      db.collection("products").onSnapshot((snap) => {
+        const m = new Map();
+        for (const d of snap.docs) { const p = d.data(); if (p && p.code) m.set(d.id, p); }
+        this.map = m;
+        if (!snap.metadata.fromCache) { clearTimeout(timer); setSync("cloud"); }
+        renderAll();
+      }, (e) => { clearTimeout(timer); setSync("error"); toast("Ombor bilan aloqa uzildi: " + (e && e.code || "")); });
+    },
+    get(code) { return this.map.get(idFor(code)) || null; },
+    all() { return [...this.map.values()]; },
+    async put(p) {
+      const id = idFor(p.code);
+      this.map.set(id, p);
+      renderAll();
+      if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); return; }
+      const prev = this.chains.get(id) || Promise.resolve();
+      const next = prev.catch(() => {}).then(() => this.db.collection("products").doc(id).set(p));
+      this.chains.set(id, next);
+      try { await next; } catch (e) { toast(e && e.code === "quota_exceeded" ? "Ombor to'lgan: eski mahsulotlarni o'chiring" : "Saqlab bo'lmadi, qayta urinib ko'ring"); throw e; }
+    },
+    async remove(code) {
+      const id = idFor(code);
+      this.map.delete(id);
+      renderAll();
+      if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); return; }
+      try { await this.db.collection("products").doc(id).delete(); } catch { toast("O'chirib bo'lmadi"); }
+    },
+  };
+  function setSync(s) {
+    const dot = $("#sync-dot"), txt = $("#sync-text");
+    dot.className = "dot";
+    if (s === "local") { txt.textContent = "Shu telefonda"; }
+    else if (s === "loading") { txt.textContent = "Yuklanmoqda…"; dot.classList.add("warn"); }
+    else if (s === "slow") { txt.textContent = "Aloqa sekin"; dot.classList.add("warn"); }
+    else if (s === "error") { txt.textContent = "Aloqa yo'q"; dot.classList.add("warn"); }
+    else { txt.textContent = "Umumiy ombor"; dot.classList.add("on"); }
+  }
+
+  // ---------- scan log (per phone) ----------
+  let log = lsGet(LS_LOG, []);
+  function addLog(entry) { log.unshift(entry); log = log.slice(0, 300); lsSet(LS_LOG, log); renderLog(); }
+
+  // ---------- core: what happens when a code is read ----------
+  let lastCode = "", lastAt = 0, busy = false;
+  async function handleCode(raw, format) {
+    const code = String(raw || "").trim();
+    if (!code) return;
+    const now = Date.now();
+    if (code === lastCode && now - lastAt < 2500) return;
+    lastCode = code; lastAt = now;
+    pauseCamera();
+    const existing = store.get(code);
+    if (existing) {
+      const before = { ...existing };
+      const updated = { ...existing, scanCount: (existing.scanCount || 1) + 1, lastScan: now, updatedAt: now };
+      beep("found");
+      showFound(updated, before);
+      addLog({ code, at: now, status: "found", name: existing.name || "" });
+      try { await store.put(updated); } catch {}
+    } else {
+      beep("new");
+      showNew(code, format || "");
+      addLog({ code, at: now, status: "new", name: "" });
+    }
+    $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function nextBtn() {
+    return h("button", { class: "btn primary", type: "button", onclick: () => { $("#result").replaceChildren(); lastCode = ""; resumeCamera(); } }, "Keyingi skaner");
+  }
+
+  function showFound(p, before) {
+    const qtyB = h("b", { text: num(p.qty) });
+    const change = async (d) => {
+      const cur = store.get(p.code) || p;
+      const q = Math.max(0, (Number(cur.qty) || 0) + d);
+      const u = { ...cur, qty: q, updatedAt: Date.now() };
+      qtyB.textContent = num(q);
+      try { await store.put(u); } catch {}
+    };
+    const card = h("div", { class: "result found", role: "status" },
+      h("div", { class: "band" }, svg(ICON_OK), "Omborda bor · oldin skanerlangan"),
+      h("div", { class: "body" },
+        h("p", { class: "pname", text: p.name || "Nomsiz mahsulot" }),
+        h("div", { class: "code", text: p.code }),
+        h("dl", { class: "kv" },
+          h("dt", { text: "Toifa" }), h("dd", { text: p.category || "—" }),
+          h("dt", { text: "Narxi" }), h("dd", { text: p.price ? num(p.price) + " so'm" : "—" }),
+          h("dt", { text: "Skanerlangan" }), h("dd", { text: `${p.scanCount} marta` }),
+          h("dt", { text: "Oldingi skaner" }), h("dd", { text: when(before.lastScan || before.createdAt) }),
+          h("dt", { text: "Omborga qo'shilgan" }), h("dd", { text: when(p.createdAt) }),
+          p.note ? h("dt", { text: "Izoh" }) : null, p.note ? h("dd", { text: p.note }) : null,
+        ),
+        h("div", { class: "qty" },
+          h("span", { class: "hint", text: "Qoldiq (" + (p.unit || "dona") + "):" }),
+          h("button", { class: "btn", type: "button", "aria-label": "Bittaga kamaytirish", onclick: () => change(-1) }, "−"),
+          qtyB,
+          h("button", { class: "btn", type: "button", "aria-label": "Bittaga ko'paytirish", onclick: () => change(1) }, "+"),
+        ),
+        h("div", { class: "row" },
+          h("button", { class: "btn", type: "button", onclick: () => openEditor(store.get(p.code) || p) }, "Tahrirlash"),
+          nextBtn(),
+        ),
+      ));
+    $("#result").replaceChildren(card);
+  }
+
+  function productForm(p, onSave, submitLabel) {
+    const unitSel = h("select", { id: "f-unit" }, UNITS.map((u) => h("option", { value: u, text: u })));
+    unitSel.value = p.unit || "dona";
+    const f = h("form", { class: "pform" },
+      h("div", { class: "field" }, h("label", { for: "f-name", text: "Nomi *" }), h("input", { type: "text", id: "f-name", required: true, value: p.name || "", placeholder: "Masalan: Coca-Cola 1.5 l" })),
+      h("div", { class: "grid2" },
+        h("div", { class: "field" }, h("label", { for: "f-cat", text: "Toifa" }), h("input", { type: "text", id: "f-cat", value: p.category || "", placeholder: "Ichimliklar", list: "cats" })),
+        h("div", { class: "field" }, h("label", { for: "f-price", text: "Narxi, so'm" }), h("input", { type: "number", id: "f-price", min: "0", step: "any", inputmode: "decimal", value: p.price ?? "" })),
+      ),
+      h("div", { class: "grid2" },
+        h("div", { class: "field" }, h("label", { for: "f-qty", text: "Miqdori" }), h("input", { type: "number", id: "f-qty", min: "0", step: "any", inputmode: "decimal", value: p.qty ?? 1 })),
+        h("div", { class: "field" }, h("label", { for: "f-unit", text: "Birligi" }), unitSel),
+      ),
+      h("div", { class: "field" }, h("label", { for: "f-note", text: "Izoh" }), h("textarea", { id: "f-note", placeholder: "Joylashuvi, yetkazib beruvchi…" }, p.note || "")),
+      h("datalist", { id: "cats" }, [...new Set(store.all().map((x) => x.category).filter(Boolean))].map((c) => h("option", { value: c }))),
+      h("button", { class: "btn ok", type: "submit" }, submitLabel),
+    );
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = f.querySelector("#f-name").value.trim();
+      if (!name) { f.querySelector("#f-name").focus(); return; }
+      onSave({
+        name,
+        category: f.querySelector("#f-cat").value.trim(),
+        price: Number(f.querySelector("#f-price").value) || 0,
+        qty: Number(f.querySelector("#f-qty").value) || 0,
+        unit: unitSel.value,
+        note: f.querySelector("#f-note").value.trim(),
+      });
+    });
+    return f;
+  }
+
+  function showNew(code, format) {
+    const now = Date.now();
+    const form = productForm({ qty: 1 }, async (vals) => {
+      const p = { code, format, ...vals, createdAt: now, updatedAt: Date.now(), lastScan: now, scanCount: 1 };
+      try { await store.put(p); } catch { return; }
+      const l = log.find((x) => x.code === code && x.status === "new"); if (l) { l.name = p.name; l.added = true; lsSet(LS_LOG, log); renderLog(); }
+      toast("Omborga qo'shildi");
+      $("#result").replaceChildren(h("div", { class: "result found", role: "status" },
+        h("div", { class: "band" }, svg(ICON_OK), "Omborga qo'shildi"),
+        h("div", { class: "body" }, h("p", { class: "pname", text: p.name }), h("div", { class: "code", text: code }), nextBtn())));
+    }, "Omborga qo'shish");
+    const card = h("div", { class: "result new", role: "status" },
+      h("div", { class: "band" }, svg(ICON_NEW), "Yangi / begona mahsulot"),
+      h("div", { class: "body" },
+        h("p", { class: "hint", text: "Bu kod omborda yo'q va avval qo'shilmagan. Agar mahsulot sizniki bo'lsa, ma'lumotlarini kiritib omborga qo'shing." }),
+        h("div", { class: "code", text: code + (format ? "  ·  " + format : "") }),
+        form,
+        h("button", { class: "btn", type: "button", onclick: () => { $("#result").replaceChildren(); lastCode = ""; resumeCamera(); toast("Begona deb o'tkazib yuborildi"); } }, "Qo'shmasdan o'tkazib yuborish"),
+      ));
+    $("#result").replaceChildren(card);
+  }
+
+  // ---------- editor sheet ----------
+  function openEditor(p) {
+    const wrap = h("div", { class: "sheet-wrap", onclick: (e) => { if (e.target === wrap) wrap.remove(); } });
+    let armed = false;
+    const del = h("button", { class: "btn danger", type: "button", onclick: async () => {
+      if (!armed) { armed = true; del.textContent = "Ha, butunlay o'chirish"; return; }
+      await store.remove(p.code); wrap.remove(); $("#result").replaceChildren(); toast("O'chirildi");
+    } }, "Ombordan o'chirish");
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Mahsulotni tahrirlash" },
+      h("h3", { text: "Tahrirlash" }),
+      h("div", { class: "code", text: p.code }),
+      h("p", { class: "hint", text: `Qo'shilgan: ${when(p.createdAt)} · Skanerlangan: ${p.scanCount || 1} marta` }),
+      productForm(p, async (vals) => {
+        const u = { ...p, ...vals, updatedAt: Date.now() };
+        try { await store.put(u); } catch { return; }
+        wrap.remove(); toast("Saqlandi");
+        if ($("#result .result.found")) showFound(u, p);
+      }, "Saqlash"),
+      h("div", { class: "row" }, del, h("button", { class: "btn", type: "button", onclick: () => wrap.remove() }, "Yopish")),
+    );
+    wrap.append(sheet);
+    document.body.append(wrap);
+    document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { wrap.remove(); document.removeEventListener("keydown", esc); } });
+  }
+
+  // ---------- rendering ----------
+  function renderStock() {
+    const all = store.all().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    $("#st-items").textContent = num(all.length);
+    $("#st-qty").textContent = num(all.reduce((s, p) => s + (Number(p.qty) || 0), 0));
+    $("#st-value").textContent = num(Math.round(all.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.price) || 0), 0)));
+    const q = $("#search").value.trim().toLowerCase();
+    const rows = q ? all.filter((p) => [p.name, p.code, p.category, p.note].some((x) => (x || "").toLowerCase().includes(q))) : all;
+    const box = $("#stock-list");
+    if (!all.length) {
+      box.replaceChildren(h("div", { class: "empty" },
+        store.mode === "cloud" && $("#sync-text").textContent === "Yuklanmoqda…" ? "Ombor yuklanmoqda…" : "Ombor hozircha bo'sh. Skaner bo'limida birinchi mahsulotni skanerlang — u shu yerda paydo bo'ladi."));
+      return;
+    }
+    if (!rows.length) { box.replaceChildren(h("div", { class: "empty", text: "Hech narsa topilmadi" })); return; }
+    box.replaceChildren(h("div", { class: "list" }, rows.map((p) =>
+      h("button", { class: "item", type: "button", onclick: () => openEditor(p) },
+        h("span", { class: "n", text: p.name || "Nomsiz" }),
+        h("span", { class: "q" }, h("b", { text: num(p.qty) }), h("span", { text: p.unit || "dona" })),
+        h("span", { class: "c", text: p.code + (p.category ? "  ·  " + p.category : "") }),
+      ))));
+  }
+  function renderLog() {
+    const box = $("#log-list");
+    if (!log.length) { box.replaceChildren(h("div", { class: "empty", text: "Bu telefonda hali hech narsa skanerlanmagan." })); $("#btn-clear-log").hidden = true; return; }
+    $("#btn-clear-log").hidden = false;
+    box.replaceChildren(h("div", { class: "list" }, log.map((l) => {
+      const p = store.get(l.code);
+      const status = l.status === "found" ? h("span", { class: "pill found", text: "Oldin bor edi" }) : h("span", { class: "pill new", text: l.added ? "Yangi · qo'shildi" : "Begona" });
+      return h("button", { class: "item", type: "button", onclick: () => p ? openEditor(p) : (switchTab("scan"), handleCode(l.code)) },
+        h("span", { class: "n", text: (p && p.name) || l.name || "Noma'lum mahsulot" }),
+        h("span", { class: "q" }, status, h("span", { style: "display:block;margin-top:4px", text: when(l.at) })),
+        h("span", { class: "c", text: l.code }));
+    })));
+  }
+  function renderAll() { renderStock(); renderLog(); }
+  $("#search").addEventListener("input", renderStock);
+  let clearArmed = false;
+  $("#btn-clear-log").addEventListener("click", (e) => {
+    if (!clearArmed) { clearArmed = true; e.target.textContent = "Ha, tarixni tozalash"; setTimeout(() => { clearArmed = false; e.target.textContent = "Tarixni tozalash"; }, 4000); return; }
+    log = []; lsSet(LS_LOG, log); renderLog(); clearArmed = false; e.target.textContent = "Tarixni tozalash";
+  });
+
+  // ---------- tabs ----------
+  function switchTab(t) {
+    document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    $("#view-scan").hidden = t !== "scan"; $("#view-stock").hidden = t !== "stock"; $("#view-log").hidden = t !== "log";
+    if (t !== "scan") pauseCamera();
+    else if (!$("#result").childElementCount) resumeCamera();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+  // ---------- camera ----------
+  let scanner = null, camState = "off"; // off | running | paused
+  function libOk() { return typeof window.Html5Qrcode === "function"; }
+  async function startCamera() {
+    if (!libOk()) { toast("Skaner kutubxonasi yuklanmadi. Internetni tekshiring."); return; }
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {}
+    $("#btn-cam").disabled = true;
+    try {
+      scanner = scanner || new Html5Qrcode("reader", { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+      await scanner.start({ facingMode: "environment" }, {
+        fps: 12,
+        qrbox: (w, hgt) => ({ width: Math.floor(w * 0.86), height: Math.floor(Math.min(hgt * 0.7, w * 0.6)) }),
+        aspectRatio: 1.333,
+      }, (text, res) => handleCode(text, res && res.result && res.result.format && res.result.format.formatName), () => {});
+      camState = "running";
+      $("#scan-idle").hidden = true;
+      $("#btn-cam").textContent = "Kamerani o'chirish";
+    } catch (e) {
+      camState = "off";
+      $("#scan-idle").hidden = false;
+      $("#scan-idle-text").textContent = "Kamera ochilmadi. Brauzerga kamera ruxsatini bering yoki «Rasmga olib skanerlash» tugmasidan foydalaning.";
+    } finally { $("#btn-cam").disabled = false; }
+  }
+  async function stopCamera() {
+    try { if (scanner && camState !== "off") await scanner.stop(); } catch {}
+    camState = "off";
+    $("#scan-idle").hidden = false;
+    $("#scan-idle-text").textContent = "Shtrix-kod yoki QR kodni skanerlash uchun kamerani yoqing";
+    $("#btn-cam").textContent = "Kamerani yoqish";
+  }
+  function pauseCamera() { if (scanner && camState === "running") { try { scanner.pause(true); camState = "paused"; } catch {} } }
+  function resumeCamera() { if (scanner && camState === "paused") { try { scanner.resume(); camState = "running"; } catch {} } }
+  $("#btn-cam").addEventListener("click", () => (camState === "off" ? startCamera() : stopCamera()));
+
+  // photo fallback (works where live camera is not allowed)
+  $("#btn-photo").addEventListener("click", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch {} $("#photo-input").click(); });
+  $("#photo-input").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!libOk()) { toast("Skaner kutubxonasi yuklanmadi"); return; }
+    const fr = new Html5Qrcode("file-reader", { verbose: false });
+    try {
+      if (typeof fr.scanFileV2 === "function") {
+        const r = await fr.scanFileV2(file, false);
+        lastCode = "";
+        await handleCode(r.decodedText, r.result && r.result.format && r.result.format.formatName);
+      } else {
+        lastCode = "";
+        await handleCode(await fr.scanFile(file, false));
+      }
+    } catch { toast("Rasmda kod topilmadi. Kodga yaqinroq va aniq qilib suratga oling."); }
+    finally { try { fr.clear(); } catch {} }
+  });
+
+  $("#manual-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("#manual-code").value.trim();
+    if (!v) return;
+    lastCode = ""; $("#manual-code").value = "";
+    handleCode(v, "qo'lda");
+  });
+
+  // ---------- export / import ----------
+  async function saveFile(filename, text, mime) {
+    try {
+      const dl = window.claude && typeof window.claude.use === "function" ? await window.claude.use("downloads") : null;
+      if (dl) { await dl.save({ filename, data: new Blob([text], { type: mime }) }); return; }
+    } catch (e) { if (e && e.code) { toast("Fayl saqlanmadi"); return; } }
+    const url = URL.createObjectURL(new Blob([text], { type: mime }));
+    const a = h("a", { href: url, download: filename }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  $("#btn-csv").addEventListener("click", () => {
+    const cols = ["code", "name", "category", "price", "qty", "unit", "scanCount", "createdAt", "lastScan", "note"];
+    const head = ["Kod", "Nomi", "Toifa", "Narxi", "Miqdori", "Birligi", "Skanerlangan", "Qo'shilgan", "Oxirgi skaner", "Izoh"];
+    const esc = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [head.join(";")].concat(store.all().map((p) => cols.map((c) => esc(c === "createdAt" || c === "lastScan" ? when(p[c]) : p[c])).join(";")));
+    saveFile(`ombor-${stamp()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
+  });
+  $("#btn-json").addEventListener("click", () => saveFile(`ombor-zaxira-${stamp()}.json`, JSON.stringify(store.all(), null, 1), "application/json"));
+  $("#btn-import").addEventListener("click", () => $("#import-input").click());
+  $("#import-input").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!file) return;
+    try {
+      const arr = JSON.parse(await file.text());
+      if (!Array.isArray(arr)) throw 0;
+      let n = 0;
+      for (const p of arr) if (p && typeof p.code === "string" && p.code) {
+        const clean = { code: p.code, format: String(p.format || ""), name: String(p.name || ""), category: String(p.category || ""), price: Number(p.price) || 0, qty: Number(p.qty) || 0,
+          unit: UNITS.includes(p.unit) ? p.unit : "dona", note: String(p.note || ""), createdAt: Number(p.createdAt) || Date.now(), updatedAt: Number(p.updatedAt) || Date.now(),
+          lastScan: Number(p.lastScan) || 0, scanCount: Number(p.scanCount) || 1 };
+        await store.put(clean); n++;
+      }
+      renderAll(); toast(`${n} ta mahsulot tiklandi`);
+    } catch { toast("Fayl o'qilmadi: bu ombor zaxira nusxasi emas"); }
+  });
+
+  store.init();
+})();
+</script>
