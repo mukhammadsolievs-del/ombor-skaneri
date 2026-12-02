@@ -245,7 +245,14 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // Umumiy ombor (Firebase Firestore). Firebase konsolidagi "Web app" sozlamasini shu yerga qo'ying.
   // null bo'lsa, ma'lumotlar faqat shu telefonda saqlanadi.
-  const FIREBASE_CONFIG = null;
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyAMx6kQaK2C5oke71AH6gXV4wFRRDgd21M",
+    authDomain: "ombor-skaner.firebaseapp.com",
+    projectId: "ombor-skaner",
+    storageBucket: "ombor-skaner.firebasestorage.app",
+    messagingSenderId: "101026385203",
+    appId: "1:101026385203:web:0b063e83a7404ef527c246",
+  };
   const FB_VER = "10.12.2";
   const OMBOR_RE = /^[A-Za-z0-9]{20,40}$/;
 
