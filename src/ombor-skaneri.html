@@ -142,6 +142,10 @@ form.pform { display: flex; flex-direction: column; gap: 10px; }
 .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
 .pill.found { background: var(--ok-bg); color: var(--ok); } .pill.new { background: var(--new-bg); color: var(--new); }
 .pill.sold { background: var(--sold-bg); color: var(--accent); }
+.serial { font-family: var(--f-mono); word-break: break-all; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; cursor: pointer; }
+label.check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--accent); }
+label.check small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
 .item .q b.zero { color: var(--danger); }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); }
 h2.sec { margin: 4px 0 0; font: 800 15px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -249,6 +253,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         <button class="btn" id="btn-csv" type="button">Excel (CSV) yuklab olish</button>
         <button class="btn" id="btn-json" type="button">Zaxira nusxa (JSON)</button>
       </div>
+      <button class="btn" id="btn-serials" type="button">Seriya raqamlari (CSV)</button>
       <button class="btn" id="btn-import" type="button">Zaxira nusxadan tiklash</button>
       <input type="file" id="import-input" accept="application/json,.json" hidden>
     </section>
@@ -275,6 +280,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   const $ = (s) => document.querySelector(s);
   const UNITS = ["dona", "kg", "litr", "metr", "quti", "pachka"];
   const LS_PRODUCTS = "ombor.products.v1";
+  const LS_UNITS = "ombor.units.v1";
   const LS_LOG = "ombor.log.v1";
   const LS_OMBOR = "ombor.id.v1";
 
@@ -331,6 +337,33 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   }
   const idFor = (code) => "p-" + cyrb53(code).toString(36) + "-" + code.length;
+  const unitId = (code, serial) => "u-" + cyrb53(code + "|" + serial).toString(36) + "-" + serial.length;
+  // GS1 kodlar (Asl belgisi DataMatrix, GS1-128): (01) GTIN = mahsulot kodi, (21) = shu donaning seriya raqami, (10) = partiya, (17) = yaroqlilik muddati.
+  // GTIN 0 bilan boshlansa EAN-13 ga aylantiriladi — shunda oddiy shtrix-kod va DataMatrix bitta mahsulotga tushadi.
+  function parseGS1(raw) {
+    let s = String(raw || "").replace(/^\][A-Za-z]\d/, "").replace(/^[\u001dè]+/, "");
+    const out = {};
+    if (/^\(\d{2,4}\)/.test(s)) {
+      for (const m of s.matchAll(/\((\d{2,4})\)([^(]*)/g)) out[m[1]] = m[2].trim();
+    } else {
+      if (!/^01\d{14}/.test(s)) return null;
+      const FIXED = { "00": 18, "01": 14, "02": 14, "11": 6, "12": 6, "13": 6, "15": 6, "16": 6, "17": 6, "20": 2 };
+      let i = 0;
+      while (i < s.length) {
+        if (s[i] === "\u001d") { i++; continue; }
+        const ai = s.substr(i, 2);
+        if (FIXED[ai]) { out[ai] = s.substr(i + 2, FIXED[ai]); i += 2 + FIXED[ai]; continue; }
+        if (/^3[1-6]\d\d/.test(s.substr(i, 4)) && /^\d{10}/.test(s.substr(i, 10))) { out[s.substr(i, 4)] = s.substr(i + 4, 6); i += 10; continue; }
+        const end = s.indexOf("\u001d", i);
+        out[ai] = s.slice(i + 2, end < 0 ? s.length : end);
+        i = end < 0 ? s.length : end + 1;
+      }
+    }
+    if (!out["01"] || !/^\d{14}$/.test(out["01"])) return null;
+    const gtin = out["01"][0] === "0" ? out["01"].slice(1) : out["01"];
+    const exp = out["17"] && /^\d{6}$/.test(out["17"]) ? `${out["17"].slice(4, 6) === "00" ? "" : out["17"].slice(4, 6) + "."}${out["17"].slice(2, 4)}.20${out["17"].slice(0, 2)}` : "";
+    return { gtin, serial: (out["21"] || "").trim(), batch: (out["10"] || "").trim(), expiry: exp };
+  }
   const num = (n) => (Number(n) || 0).toLocaleString("ru-RU").replace(/,/g, " ");
   function when(ts) {
     if (!ts) return "—";
@@ -368,17 +401,27 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // ---------- storage: shared cloud db when available, otherwise this phone ----------
   const store = {
-    map: new Map(), db: null, col: null, mode: "local", chains: new Map(),
+    map: new Map(), units: new Map(), db: null, col: null, ucol: null, mode: "local", chains: new Map(),
     ref(id) { return this.mode === "firebase" ? this.col.doc(id) : this.db.collection("products").doc(id); },
+    uref(id) { return this.mode === "firebase" ? this.ucol.doc(id) : this.db.collection("units").doc(id); },
+    watchUnits(col) {
+      col.onSnapshot((snap) => {
+        const m = new Map();
+        for (const d of snap.docs) { const u = d.data(); if (u && u.code && u.serial) m.set(d.id, u); }
+        this.units = m; renderAll();
+      }, () => {});
+    },
     async init() {
       for (const p of lsGet(LS_PRODUCTS, [])) if (p && p.code) this.map.set(idFor(p.code), p);
+      for (const u of lsGet(LS_UNITS, [])) if (u && u.code && u.serial) this.units.set(unitId(u.code, u.serial), u);
       setSync("local");
       renderAll();
       if (!(window.claude && typeof window.claude.use === "function")) { if (FIREBASE_CONFIG) await this.initFirebase(); return; }
       let db = null;
       try { db = await window.claude.use("db"); } catch {}
       if (!db) return;
-      this.db = db; this.mode = "cloud"; this.map = new Map();
+      this.db = db; this.mode = "cloud"; this.map = new Map(); this.units = new Map();
+      this.watchUnits(db.collection("units"));
       setSync("loading"); renderAll();
       const timer = setTimeout(() => setSync("slow"), 10000);
       db.collection("products").onSnapshot((snap) => {
@@ -401,7 +444,9 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       try { await fs.enablePersistence({ synchronizeTabs: true }); } catch {}
       const local = this.all();
       this.col = fs.collection("omborlar").doc(oid).collection("products");
-      this.mode = "firebase"; this.map = new Map();
+      this.ucol = fs.collection("omborlar").doc(oid).collection("units");
+      this.mode = "firebase"; this.map = new Map(); this.units = new Map();
+      this.watchUnits(this.ucol);
       setSync("loading"); renderAll(); showShare(oid);
       const timer = setTimeout(() => setSync("slow"), 10000);
       let migrated = false;
@@ -437,9 +482,31 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     async remove(code) {
       const id = idFor(code);
       this.map.delete(id);
+      const uids = [...this.units].filter(([, u]) => u.code === code).map(([k]) => k);
+      uids.forEach((k) => this.units.delete(k));
       renderAll();
-      if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); return; }
-      try { await this.ref(id).delete(); } catch { toast("O'chirib bo'lmadi"); }
+      if (this.mode === "local") { lsSet(LS_PRODUCTS, this.all()); lsSet(LS_UNITS, [...this.units.values()]); return; }
+      try { await this.ref(id).delete(); await Promise.all(uids.map((k) => this.uref(k).delete())); } catch { toast("O'chirib bo'lmadi"); }
+    },
+    // seriya raqamli nusxalar (har bir dona alohida)
+    unit(code, serial) { return this.units.get(unitId(code, serial)) || null; },
+    bySerial(serial) { for (const u of this.units.values()) if (u.serial === serial) return u; return null; },
+    unitsOf(code) { return [...this.units.values()].filter((u) => u.code === code); },
+    async putUnit(u) {
+      const id = unitId(u.code, u.serial);
+      this.units.set(id, u);
+      renderAll();
+      if (this.mode === "local") { lsSet(LS_UNITS, [...this.units.values()]); return; }
+      const prev = this.chains.get(id) || Promise.resolve();
+      const next = prev.catch(() => {}).then(() => this.uref(id).set(u));
+      this.chains.set(id, next);
+      try { await next; } catch (e) { toast("Seriya raqamini saqlab bo'lmadi"); throw e; }
+    },
+    async removeUnit(u) {
+      const id = unitId(u.code, u.serial);
+      this.units.delete(id); renderAll();
+      if (this.mode === "local") { lsSet(LS_UNITS, [...this.units.values()]); return; }
+      try { await this.uref(id).delete(); } catch {}
     },
   };
   function setSync(s) {
@@ -460,7 +527,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   // ---------- core: what happens when a code is read ----------
   let lastCode = "", lastAt = 0, busy = false;
   async function handleCode(raw, format) {
-    const code = String(raw || "").trim();
+    let code = String(raw || "").trim();
     if (!code) return;
     const joinId = FIREBASE_CONFIG && extractOmbor(code);
     if (joinId && /#o-/.test(code)) {
@@ -471,8 +538,24 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     if (code === lastCode && now - lastAt < 2500) return;
     lastCode = code; lastAt = now;
     pauseCamera();
+    const g = parseGS1(code);
+    // seriya raqamini kutayotgan bo'lsak: keyingi (boshqa) kod — shu mahsulot donasining seriya raqami
+    if (awaitSerial) {
+      const a = awaitSerial;
+      if (!g && code === a.code) { resumeForSerial(); return; }
+      awaitSerial = null;
+      if (!g) { serialScan(a.code, code, {}, a.format); $("#result").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    }
+    // PlayStation kabi: faqat seriya raqamini skanerlash ham yetadi — omborda shu seriya raqamli dona bo'lsa, o'zi topiladi
+    if (!g && !store.get(code)) {
+      const known = store.bySerial(code);
+      if (known) { serialScan(known.code, code, {}, format || ""); $("#result").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    }
+    if (g && g.serial) { serialScan(g.gtin, g.serial, { batch: g.batch, expiry: g.expiry }, format || ""); $("#result").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (g) code = g.gtin;
     const existing = store.get(code);
-    if (scanMode === "sell") sellScan(code, existing, format || "");
+    if (existing && existing.serial) askSerial(existing, format || "");
+    else if (scanMode === "sell") sellScan(code, existing, format || "");
     else if (existing) {
       const before = { ...existing };
       const updated = { ...existing, scanCount: (existing.scanCount || 1) + 1, lastScan: now, updatedAt: now };
@@ -502,7 +585,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     if (b.dataset.mode === scanMode) return;
     setMode(b.dataset.mode);
     toast(scanMode === "sell" ? "Sotuv rejimi: skanerlangan mahsulot ombordan chiqariladi" : "Kirim rejimi: mahsulotni tekshirish va qo'shish");
-    if ($("#result").childElementCount) { $("#result").replaceChildren(); lastCode = ""; votes.clear(); resumeCamera(); }
+    if ($("#result").childElementCount) { $("#result").replaceChildren(); lastCode = ""; votes.clear(); awaitSerial = null; resumeCamera(); }
   }));
   setMode(scanMode);
 
@@ -516,6 +599,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     return { u, prev: cur, entry };
   }
   async function undoSell(s) {
+    if (s.serial) { if (s.unitPrev) store.putUnit(s.unitPrev).catch(() => {}); else store.removeUnit({ code: s.u.code, serial: s.serial }); }
     const cur = store.get(s.u.code) || s.u;
     const r = { ...cur, qty: (Number(cur.qty) || 0) + ((Number(s.prev.qty) || 0) > 0 ? 1 : 0), soldCount: Math.max(0, (Number(cur.soldCount) || 0) - 1), lastSold: s.prev.lastSold || null, updatedAt: Date.now() };
     log = log.filter((l) => l !== s.entry); lsSet(LS_LOG, log); renderLog();
@@ -531,6 +615,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         h("p", { class: "pname", text: p.name || "Nomsiz mahsulot" }),
         h("div", { class: "code", text: p.code }),
         h("dl", { class: "kv" },
+          s.serial ? h("dt", { text: "Seriya raqami" }) : null, s.serial ? h("dd", { class: "serial", text: s.serial }) : null,
           h("dt", { text: "Omborda qoldi" }), h("dd", {}, h("span", { class: "qty-big", text: num(p.qty) }), " " + unit + (p.qty <= 0 ? " · tugadi" : "")),
           h("dt", { text: "Narxi" }), h("dd", { text: p.price ? num(p.price) + " so'm" : "—" }),
           h("dt", { text: "Jami sotilgan" }), h("dd", { text: `${num(p.soldCount)} ${unit}` }),
@@ -579,6 +664,135 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     if (s) showSold(s);
   }
 
+  // ---------- seriya raqamlari: bir xil kodli, lekin har biri alohida raqamli donalar ----------
+  let awaitSerial = null;
+  function resumeForSerial() { holdCode = lastCode; holdUntil = Date.now() + 1500; lastCode = ""; votes.clear(); resumeCamera(); }
+  const serialRows = (serial, x) => [
+    h("dt", { text: "Seriya raqami" }), h("dd", { class: "serial", text: serial }),
+    x && x.batch ? h("dt", { text: "Partiya" }) : null, x && x.batch ? h("dd", { text: x.batch }) : null,
+    x && x.expiry ? h("dt", { text: "Yaroqlilik muddati" }) : null, x && x.expiry ? h("dd", { text: x.expiry }) : null,
+  ];
+  function unitStats(code) {
+    const us = store.unitsOf(code);
+    return { inn: us.filter((u) => u.status === "in").length, sold: us.filter((u) => u.status === "sold").length };
+  }
+  function askSerial(p, format) {
+    awaitSerial = { code: p.code, format };
+    beep("found");
+    const inp = h("input", { type: "text", placeholder: "Seriya raqami", autocomplete: "off", "aria-label": "Seriya raqami" });
+    const f = h("form", { class: "manual" }, inp, h("button", { class: "btn", type: "submit" }, "Tasdiqlash"));
+    f.addEventListener("submit", (e) => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; awaitSerial = null; pauseCamera(); serialScan(p.code, v, {}, format); });
+    const st = unitStats(p.code);
+    $("#result").replaceChildren(h("div", { class: "result sold", role: "status" },
+      h("div", { class: "band" }, svg(ICON_OK), "Endi seriya raqamini skanerlang"),
+      h("div", { class: "body" },
+        h("p", { class: "pname", text: p.name || "Nomsiz mahsulot" }),
+        h("div", { class: "code", text: p.code }),
+        h("p", { class: "hint", text: `Bu mahsulotning har bir donasi seriya raqami bilan hisoblanadi (omborda ${st.inn} dona, sotilgan ${st.sold}). Seriya raqami yozilgan shtrix-kodni kameraga ko'rsating yoki qo'lda kiriting.` }),
+        f,
+        h("div", { class: "row" },
+          h("button", { class: "btn", type: "button", onclick: () => {
+            awaitSerial = null;
+            if (scanMode === "sell") sellScan(p.code, store.get(p.code), format);
+            else { const cur = store.get(p.code) || p, now = Date.now(); const u = { ...cur, scanCount: (cur.scanCount || 1) + 1, lastScan: now, updatedAt: now }; showFound(u, cur); store.put(u).catch(() => {}); }
+          } }, "Seriyasiz davom etish"),
+          h("button", { class: "btn", type: "button", onclick: () => nextScan() }, "Bekor qilish"),
+        ),
+      )));
+    resumeForSerial();
+  }
+  async function addUnit(p, serial, x) {
+    const now = Date.now();
+    const unit = { code: p.code, serial, batch: x.batch || "", expiry: x.expiry || "", status: "in", addedAt: now };
+    const cur = store.get(p.code) || p;
+    const u = { ...cur, serial: true, qty: (Number(cur.qty) || 0) + 1, scanCount: (cur.scanCount || 1) + 1, lastScan: now, updatedAt: now };
+    await Promise.all([store.putUnit(unit), store.put(u)]).catch(() => {});
+    return { unit, u, prev: cur };
+  }
+  async function sellUnit(p, serial, x, unitPrev) {
+    const now = Date.now();
+    const unit = { ...(unitPrev || { code: p.code, serial, batch: x.batch || "", expiry: x.expiry || "", addedAt: 0 }), status: "sold", soldAt: now };
+    store.putUnit(unit).catch(() => {});
+    const s = await sellOne(p.code);
+    if (!s) return;
+    s.serial = serial; s.unitPrev = unitPrev; s.entry.serial = serial;
+    showSold(s);
+  }
+  function serialCard(cls, icon, title, p, serial, x, extra, buttons) {
+    $("#result").replaceChildren(h("div", { class: "result " + cls, role: "status" },
+      h("div", { class: "band" }, svg(icon), title),
+      h("div", { class: "body" },
+        p ? h("p", { class: "pname", text: p.name || "Nomsiz mahsulot" }) : null,
+        h("div", { class: "code", text: (p ? p.code : x.code) }),
+        h("dl", { class: "kv" }, serialRows(serial, x), extra || []),
+        h("div", { class: "row" }, buttons, nextBtn()),
+      )));
+  }
+  async function serialScan(code, serial, x, format) {
+    const p = store.get(code), unit = store.unit(code, serial), now = Date.now();
+    x = { ...x, batch: x.batch || (unit && unit.batch) || "", expiry: x.expiry || (unit && unit.expiry) || "", code };
+    if (!p) {
+      beep("new");
+      addLog({ code, serial, at: now, status: "new", name: "" });
+      if (scanMode === "sell") {
+        serialCard("new", ICON_NEW, "Begona mahsulot · omborda yo'q", null, serial, x,
+          [h("dt", { text: "Holati" }), h("dd", { text: "Bu mahsulot omborga qo'shilmagan, sotuvga yozib bo'lmaydi" })],
+          [h("button", { class: "btn", type: "button", onclick: () => showNew(code, format, { serial, batch: x.batch, expiry: x.expiry }) }, "Omborga qo'shish")]);
+      } else showNew(code, format, { serial, batch: x.batch, expiry: x.expiry });
+      return;
+    }
+    const st = () => { const s = unitStats(code); return [h("dt", { text: "Omborda" }), h("dd", { text: `${s.inn} dona (seriyali)` }), h("dt", { text: "Sotilgan" }), h("dd", { text: `${s.sold} dona` })]; };
+    if (scanMode === "sell") {
+      if (unit && unit.status === "sold") {
+        beep("new"); addLog({ code, serial, at: now, status: "dup", name: p.name || "" });
+        serialCard("new", ICON_NEW, "Bu dona allaqachon sotilgan", p, serial, x,
+          [h("dt", { text: "Sotilgan vaqti" }), h("dd", { text: when(unit.soldAt) })], []);
+        return;
+      }
+      if (!unit) {
+        beep("new");
+        serialCard("new", ICON_NEW, "Bu seriya omborga kiritilmagan", p, serial, x, st(),
+          [h("button", { class: "btn", type: "button", onclick: () => sellUnit(p, serial, x, null) }, "Baribir sotildi deb yozish")]);
+        return;
+      }
+      beep("found");
+      await sellUnit(p, serial, x, unit);
+      return;
+    }
+    // kirim
+    if (unit && unit.status === "in") {
+      beep("found"); addLog({ code, serial, at: now, status: "found", name: p.name || "" });
+      serialCard("found", ICON_OK, "Bu dona omborda bor · oldin skanerlangan", p, serial, x,
+        [h("dt", { text: "Qo'shilgan" }), h("dd", { text: when(unit.addedAt) }), ...st()],
+        [h("button", { class: "btn primary", type: "button", onclick: () => sellUnit(p, serial, x, unit) }, "Sotildi (−1)")]);
+      return;
+    }
+    if (unit && unit.status === "sold") {
+      beep("new"); addLog({ code, serial, at: now, status: "found", name: p.name || "" });
+      serialCard("new", ICON_NEW, "Bu dona sotilgan edi", p, serial, x,
+        [h("dt", { text: "Sotilgan vaqti" }), h("dd", { text: when(unit.soldAt) })],
+        [h("button", { class: "btn", type: "button", onclick: async () => {
+          const cur = store.get(code) || p;
+          await Promise.all([store.putUnit({ ...unit, status: "in", soldAt: 0, returnedAt: Date.now() }),
+            store.put({ ...cur, qty: (Number(cur.qty) || 0) + 1, soldCount: Math.max(0, (Number(cur.soldCount) || 0) - 1), updatedAt: Date.now() })]).catch(() => {});
+          toast("Omborga qaytarildi"); serialScan(code, serial, x, format);
+        } }, "Qaytarildi — omborga qaytarish")]);
+      return;
+    }
+    beep("found");
+    const r = await addUnit(p, serial, x);
+    const entry = { code, serial, at: now, status: "unit", name: p.name || "" };
+    addLog(entry);
+    serialCard("found", ICON_OK, "Yangi dona omborga qo'shildi", r.u, serial, x, st(),
+      [h("button", { class: "btn", type: "button", onclick: async () => {
+        log = log.filter((l) => l !== entry); lsSet(LS_LOG, log);
+        await store.removeUnit(r.unit);
+        const cur = store.get(code) || r.u;
+        await store.put({ ...cur, qty: Math.max(0, (Number(cur.qty) || 0) - 1), updatedAt: Date.now() }).catch(() => {});
+        toast("Bekor qilindi"); nextScan();
+      } }, "Bekor qilish")]);
+  }
+
   function nextBtn() {
     return h("button", { class: "btn primary", type: "button", onclick: () => nextScan() }, "Keyingi skaner");
   }
@@ -625,9 +839,9 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const unitSel = h("select", { id: "f-unit" }, UNITS.map((u) => h("option", { value: u, text: u })));
     unitSel.value = p.unit || "dona";
     const f = h("form", { class: "pform" },
-      h("div", { class: "field" }, h("label", { for: "f-name", text: "Nomi *" }), h("input", { type: "text", id: "f-name", required: true, value: p.name || "", placeholder: "Masalan: Coca-Cola 1.5 l" })),
+      h("div", { class: "field" }, h("label", { for: "f-name", text: "Nomi *" }), h("input", { type: "text", id: "f-name", required: true, value: p.name || "", placeholder: "Masalan: PlayStation 5 Slim 1 TB" })),
       h("div", { class: "grid2" },
-        h("div", { class: "field" }, h("label", { for: "f-cat", text: "Toifa" }), h("input", { type: "text", id: "f-cat", value: p.category || "", placeholder: "Ichimliklar", list: "cats" })),
+        h("div", { class: "field" }, h("label", { for: "f-cat", text: "Toifa" }), h("input", { type: "text", id: "f-cat", value: p.category || "", placeholder: "Konsollar, joystiklar, o'yinlar", list: "cats" })),
         h("div", { class: "field" }, h("label", { for: "f-price", text: "Narxi, so'm" }), h("input", { type: "number", id: "f-price", min: "0", step: "any", inputmode: "decimal", value: p.price ?? "" })),
       ),
       h("div", { class: "grid2" },
@@ -635,6 +849,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         h("div", { class: "field" }, h("label", { for: "f-unit", text: "Birligi" }), unitSel),
       ),
       h("div", { class: "field" }, h("label", { for: "f-note", text: "Izoh" }), h("textarea", { id: "f-note", placeholder: "Joylashuvi, yetkazib beruvchi…" }, p.note || "")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", id: "f-serial", checked: p.serial ? true : null }),
+        h("span", {}, "Har bir dona seriya raqami bilan hisoblanadi", h("small", { text: "Kod bir xil, lekin har bir donada alohida seriya raqami bor bo'lsa belgilang" }))),
       h("datalist", { id: "cats" }, [...new Set(store.all().map((x) => x.category).filter(Boolean))].map((c) => h("option", { value: c }))),
       h("button", { class: "btn ok", type: "submit" }, submitLabel),
     );
@@ -649,16 +865,23 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         qty: Number(f.querySelector("#f-qty").value) || 0,
         unit: unitSel.value,
         note: f.querySelector("#f-note").value.trim(),
+        serial: f.querySelector("#f-serial").checked,
       });
     });
     return f;
   }
 
-  function showNew(code, format) {
+  function showNew(code, format, sx) {
     const now = Date.now();
-    const form = productForm({ qty: 1 }, async (vals) => {
+    awaitSerial = null;
+    const form = productForm({ qty: 1, serial: !!(sx && sx.serial) }, async (vals) => {
       const p = { code, format, ...vals, createdAt: now, updatedAt: Date.now(), lastScan: now, scanCount: 1 };
-      try { await store.put(p); } catch { return; }
+      if (sx && sx.serial) { p.serial = true; p.qty = 1; }
+      else if (p.serial) { p.qty = 0; try { await store.put(p); } catch { return; } toast("Mahsulot qo'shildi — endi har bir donaning seriya raqamini skanerlang"); askSerial(p, format); return; }
+      try {
+        await store.put(p);
+        if (sx && sx.serial) await store.putUnit({ code, serial: sx.serial, batch: sx.batch || "", expiry: sx.expiry || "", status: "in", addedAt: now });
+      } catch { return; }
       const l = log.find((x) => x.code === code && x.status === "new"); if (l) { l.name = p.name; l.added = true; lsSet(LS_LOG, log); renderLog(); }
       toast("Omborga qo'shildi");
       $("#result").replaceChildren(h("div", { class: "result found", role: "status" },
@@ -670,10 +893,27 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       h("div", { class: "body" },
         h("p", { class: "hint", text: "Bu kod omborda yo'q va avval qo'shilmagan. Agar mahsulot sizniki bo'lsa, ma'lumotlarini kiritib omborga qo'shing." }),
         h("div", { class: "code", text: code + (format ? "  ·  " + format : "") }),
+        sx && sx.serial ? h("dl", { class: "kv" }, serialRows(sx.serial, sx)) : null,
+        sx && sx.serial ? h("p", { class: "hint", text: "Kodda seriya raqami bor: mahsulot bir marta qo'shiladi, keyingi har bir dona skanerlanganda alohida hisoblanadi." }) : null,
         form,
         h("button", { class: "btn", type: "button", onclick: () => { nextScan(); toast("Begona deb o'tkazib yuborildi"); } }, "Qo'shmasdan o'tkazib yuborish"),
       ));
     $("#result").replaceChildren(card);
+  }
+
+  function unitList(code) {
+    const us = store.unitsOf(code).sort((a, b) => (b.soldAt || b.addedAt || 0) - (a.soldAt || a.addedAt || 0));
+    if (!us.length) return null;
+    const inn = us.filter((u) => u.status === "in").length;
+    const shown = us.slice(0, 200);
+    return h("div", { class: "field" },
+      h("label", { text: `Seriya raqamlari: omborda ${inn}, sotilgan ${us.length - inn}` }),
+      h("div", { class: "list" }, shown.map((u) => h("div", { class: "item" },
+        h("span", { class: "n serial", text: u.serial }),
+        h("span", { class: "q" }, h("span", { class: "pill " + (u.status === "in" ? "found" : "sold"), text: u.status === "in" ? "Omborda" : "Sotilgan" })),
+        h("span", { class: "c", text: [u.batch && "partiya " + u.batch, u.expiry && "muddati " + u.expiry, u.status === "sold" ? "sotildi " + when(u.soldAt) : u.addedAt ? "kirdi " + when(u.addedAt) : ""].filter(Boolean).join("  ·  ") }),
+      ))),
+      us.length > shown.length ? h("p", { class: "hint", text: `Yana ${us.length - shown.length} ta — to'liq ro'yxat «Seriya raqamlari (CSV)» faylida` }) : null);
   }
 
   // ---------- editor sheet ----------
@@ -694,6 +934,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         wrap.remove(); toast("Saqlandi");
         if ($("#result .result.found")) showFound(u, p);
       }, "Saqlash"),
+      unitList(p.code),
       h("div", { class: "row" }, del, h("button", { class: "btn", type: "button", onclick: () => wrap.remove() }, "Yopish")),
     );
     wrap.append(sheet);
@@ -708,7 +949,9 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     $("#st-qty").textContent = num(all.reduce((s, p) => s + (Number(p.qty) || 0), 0));
     $("#st-value").textContent = num(Math.round(all.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.price) || 0), 0)));
     const q = $("#search").value.trim().toLowerCase();
-    const rows = q ? all.filter((p) => [p.name, p.code, p.category, p.note].some((x) => (x || "").toLowerCase().includes(q))) : all;
+    // qidiruv seriya raqami bo'yicha ham ishlaydi
+    const bySerial = q ? new Set([...store.units.values()].filter((u) => String(u.serial).toLowerCase().includes(q)).map((u) => u.code)) : null;
+    const rows = q ? all.filter((p) => bySerial.has(p.code) || [p.name, p.code, p.category, p.note].some((x) => (x || "").toLowerCase().includes(q))) : all;
     const box = $("#stock-list");
     if (!all.length) {
       box.replaceChildren(h("div", { class: "empty" },
@@ -720,7 +963,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       h("button", { class: "item", type: "button", onclick: () => openEditor(p) },
         h("span", { class: "n", text: p.name || "Nomsiz" }),
         h("span", { class: "q" }, h("b", { class: (Number(p.qty) || 0) <= 0 ? "zero" : null, text: num(p.qty) }), h("span", { text: (Number(p.qty) || 0) <= 0 ? "tugagan" : p.unit || "dona" })),
-        h("span", { class: "c", text: p.code + (p.category ? "  ·  " + p.category : "") + (p.soldCount ? "  ·  sotilgan " + num(p.soldCount) : "") }),
+        h("span", { class: "c", text: p.code + (p.serial ? "  ·  seriyali" : "") + (p.category ? "  ·  " + p.category : "") + (p.soldCount ? "  ·  sotilgan " + num(p.soldCount) : "") }),
       ))));
   }
   function renderLog() {
@@ -730,11 +973,13 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     box.replaceChildren(h("div", { class: "list" }, log.map((l) => {
       const p = store.get(l.code);
       const status = l.status === "sold" ? h("span", { class: "pill sold", text: "Sotildi" })
+        : l.status === "unit" ? h("span", { class: "pill found", text: "Yangi dona" })
+        : l.status === "dup" ? h("span", { class: "pill new", text: "Qayta sotuv!" })
         : l.status === "found" ? h("span", { class: "pill found", text: "Oldin bor edi" }) : h("span", { class: "pill new", text: l.added ? "Yangi · qo'shildi" : "Begona" });
       return h("button", { class: "item", type: "button", onclick: () => p ? openEditor(p) : (switchTab("scan"), handleCode(l.code)) },
         h("span", { class: "n", text: (p && p.name) || l.name || "Noma'lum mahsulot" }),
         h("span", { class: "q" }, status, h("span", { style: "display:block;margin-top:4px", text: when(l.at) })),
-        h("span", { class: "c", text: l.code }));
+        h("span", { class: "c", text: l.code + (l.serial ? "  ·  SN " + l.serial : "") }));
     })));
   }
   function renderAll() { renderStock(); renderLog(); }
@@ -803,7 +1048,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   function nextScan() {
     $("#result").replaceChildren();
     holdCode = lastCode; holdUntil = Date.now() + 1500;
-    lastCode = ""; votes.clear();
+    lastCode = ""; votes.clear(); awaitSerial = null;
     resumeCamera();
   }
   // Kuchli kodlar (2D, xatoni tuzatuvchi) bir marta o'qilsa yetadi; zaif chiziqli kodlar (UPC-E, EAN-8, Code39, Codabar, ITF...)
@@ -833,7 +1078,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       const v = votes.get(code) || { n: 0 };
       v.n++; v.t = now; v.f = r.format; votes.set(code, v);
       // omborda bor kod — darhol; yangi kod — yetarlicha tasdiqlangandan keyin
-      if (v.n >= need(r.format) || store.get(code)) {
+      if (v.n >= need(r.format) || store.get(code) || store.bySerial(code)) {
         if (!best || rank(r) > rank(best.r) || (rank(r) === rank(best.r) && v.n > best.n)) best = { code, r, n: v.n };
       }
     }
@@ -1048,19 +1293,30 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const lines = [head.join(";")].concat(store.all().map((p) => cols.map((c) => esc(c === "createdAt" || c === "lastScan" || c === "lastSold" ? (p[c] ? when(p[c]) : "") : p[c])).join(";")));
     saveFile(`ombor-${stamp()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
   });
-  $("#btn-json").addEventListener("click", () => saveFile(`ombor-zaxira-${stamp()}.json`, JSON.stringify(store.all(), null, 1), "application/json"));
+  $("#btn-serials").addEventListener("click", () => {
+    const esc = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = ["Kod", "Nomi", "Seriya raqami", "Partiya", "Yaroqlilik muddati", "Holati", "Kirgan", "Sotilgan"];
+    const lines = [head.join(";")].concat([...store.units.values()].map((u) => [u.code, (store.get(u.code) || {}).name || "", u.serial, u.batch, u.expiry,
+      u.status === "in" ? "Omborda" : "Sotilgan", u.addedAt ? when(u.addedAt) : "", u.soldAt ? when(u.soldAt) : ""].map(esc).join(";")));
+    saveFile(`seriya-raqamlari-${stamp()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
+  });
+  $("#btn-json").addEventListener("click", () => saveFile(`ombor-zaxira-${stamp()}.json`, JSON.stringify({ products: store.all(), units: [...store.units.values()] }, null, 1), "application/json"));
   $("#btn-import").addEventListener("click", () => $("#import-input").click());
   $("#import-input").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0]; e.target.value = "";
     if (!file) return;
     try {
-      const arr = JSON.parse(await file.text());
-      if (!Array.isArray(arr)) throw 0;
+      const data = JSON.parse(await file.text());
+      const arr = Array.isArray(data) ? data : data && Array.isArray(data.products) ? data.products : null;
+      if (!arr) throw 0;
+      for (const u of (data && Array.isArray(data.units) ? data.units : [])) if (u && typeof u.code === "string" && u.serial) {
+        await store.putUnit({ code: u.code, serial: String(u.serial), batch: String(u.batch || ""), expiry: String(u.expiry || ""), status: u.status === "sold" ? "sold" : "in", addedAt: Number(u.addedAt) || 0, soldAt: Number(u.soldAt) || 0 }).catch(() => {});
+      }
       let n = 0;
       for (const p of arr) if (p && typeof p.code === "string" && p.code) {
         const clean = { code: p.code, format: String(p.format || ""), name: String(p.name || ""), category: String(p.category || ""), price: Number(p.price) || 0, qty: Number(p.qty) || 0,
           unit: UNITS.includes(p.unit) ? p.unit : "dona", note: String(p.note || ""), createdAt: Number(p.createdAt) || Date.now(), updatedAt: Number(p.updatedAt) || Date.now(),
-          lastScan: Number(p.lastScan) || 0, scanCount: Number(p.scanCount) || 1 };
+          lastScan: Number(p.lastScan) || 0, scanCount: Number(p.scanCount) || 1, serial: !!p.serial, soldCount: Number(p.soldCount) || 0, lastSold: Number(p.lastSold) || 0 };
         await store.put(clean); n++;
       }
       renderAll(); toast(`${n} ta mahsulot tiklandi`);
