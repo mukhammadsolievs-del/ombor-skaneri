@@ -25,6 +25,7 @@
   --new: #b85a00;
   --new-bg: #fdeedd;
   --danger: #b3261e;
+  --sold-bg: #e1edf6;
   --head: #1d2a33;
   --head-ink: #f2f5f7;
   --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
@@ -35,11 +36,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
   --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
-  --danger: #ff8a80; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; } }
+  --danger: #ff8a80; --sold-bg: #142838; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
   --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
-  --danger: #ff8a80; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; }
+  --danger: #ff8a80; --sold-bg: #142838; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -106,6 +107,15 @@ textarea { min-height: 70px; resize: vertical; }
 .result .band { padding: 12px 14px; display: flex; align-items: center; gap: 10px; font: 800 17px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
 .result.found { border-color: var(--ok); } .result.found .band { background: var(--ok-bg); color: var(--ok); }
 .result.new { border-color: var(--new); } .result.new .band { background: var(--new-bg); color: var(--new); }
+.result.sold { border-color: var(--accent); } .result.sold .band { background: var(--sold-bg); color: var(--accent); }
+.qty-big { font: 800 30px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.seg button { border: 0; background: transparent; border-radius: 7px; min-height: 46px; padding: 6px 8px; font-weight: 700; color: var(--muted); line-height: 1.15; }
+.seg button small { display: block; font-weight: 500; font-size: 11px; opacity: .85; }
+.seg button[aria-checked=true] { background: var(--ok); color: #fff; }
+.seg button.sell[aria-checked=true] { background: var(--accent); color: var(--accent-ink); }
+.mode-badge { position: absolute; top: 10px; left: 10px; background: var(--accent); color: var(--accent-ink); font: 800 13px/1 var(--f-display); letter-spacing: .06em; padding: 7px 10px; border-radius: 99px; text-transform: uppercase; }
+.scanbox.sell .aim i { border-color: #5fa8dc; }
 .band svg { width: 26px; height: 26px; flex: none; }
 .result .body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .code { font-family: var(--f-mono); font-size: 14px; background: var(--bg); border-radius: 6px; padding: 6px 8px; word-break: break-all; }
@@ -138,6 +148,8 @@ form.pform { display: flex; flex-direction: column; gap: 10px; }
 .item .q span { font-size: 12px; color: var(--muted); }
 .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
 .pill.found { background: var(--ok-bg); color: var(--ok); } .pill.new { background: var(--new-bg); color: var(--new); }
+.pill.sold { background: var(--sold-bg); color: var(--accent); }
+.item .q b.zero { color: var(--danger); }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); }
 h2.sec { margin: 4px 0 0; font: 800 15px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 
@@ -185,9 +197,14 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
           </form>
         </div>
       </div>
+      <div class="seg" id="mode-seg" role="radiogroup" aria-label="Skaner rejimi">
+        <button type="button" role="radio" data-mode="in" aria-checked="true">Kirim<small>omborga qabul / tekshirish</small></button>
+        <button type="button" role="radio" data-mode="sell" class="sell" aria-checked="false">Sotuv<small>ombordan chiqim</small></button>
+      </div>
       <div class="scanbox" id="scanbox">
         <video id="video" playsinline muted autoplay hidden></video>
         <div class="aim" id="aim" hidden><i></i><i></i><i></i><i></i><b class="laser"></b></div>
+        <div class="mode-badge" id="mode-badge" hidden>Sotuv rejimi</div>
         <div class="cam-tools" id="cam-tools" hidden>
           <button class="tool" id="btn-torch" type="button" aria-label="Chiroqni yoqish" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10l-2 6H9zM9 9v12h6V9"/><path d="M12 13v3"/></svg></button>
           <button class="tool" id="btn-switch" type="button" aria-label="Kamerani almashtirish" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2M14 9v2h-2M10 17v-2h2"/></svg></button>
@@ -462,7 +479,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     lastCode = code; lastAt = now;
     pauseCamera();
     const existing = store.get(code);
-    if (existing) {
+    if (scanMode === "sell") sellScan(code, existing, format || "");
+    else if (existing) {
       const before = { ...existing };
       const updated = { ...existing, scanCount: (existing.scanCount || 1) + 1, lastScan: now, updatedAt: now };
       beep("found");
@@ -475,6 +493,97 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       addLog({ code, at: now, status: "new", name: "" });
     }
     $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- sotuv: mahsulot ombordan chiqdi ----------
+  const LS_MODE = "ombor.mode.v1";
+  let scanMode = lsGet(LS_MODE, "in") === "sell" ? "sell" : "in";
+  const ICON_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>';
+  function setMode(m) {
+    scanMode = m === "sell" ? "sell" : "in"; lsSet(LS_MODE, scanMode);
+    document.querySelectorAll("#mode-seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === scanMode)));
+    $("#scanbox").classList.toggle("sell", scanMode === "sell");
+    $("#mode-badge").hidden = scanMode !== "sell";
+  }
+  document.querySelectorAll("#mode-seg button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.mode === scanMode) return;
+    setMode(b.dataset.mode);
+    toast(scanMode === "sell" ? "Sotuv rejimi: skanerlangan mahsulot ombordan chiqariladi" : "Kirim rejimi: mahsulotni tekshirish va qo'shish");
+    if ($("#result").childElementCount) { $("#result").replaceChildren(); lastCode = ""; votes.clear(); resumeCamera(); }
+  }));
+  setMode(scanMode);
+
+  async function sellOne(code) {
+    const cur = store.get(code); if (!cur) return null;
+    const now = Date.now();
+    const u = { ...cur, qty: Math.max(0, (Number(cur.qty) || 0) - 1), soldCount: (Number(cur.soldCount) || 0) + 1, lastSold: now, updatedAt: now };
+    const entry = { code, at: now, status: "sold", name: cur.name || "" };
+    addLog(entry);
+    try { await store.put(u); } catch {}
+    return { u, prev: cur, entry };
+  }
+  async function undoSell(s) {
+    const cur = store.get(s.u.code) || s.u;
+    const r = { ...cur, qty: (Number(cur.qty) || 0) + ((Number(s.prev.qty) || 0) > 0 ? 1 : 0), soldCount: Math.max(0, (Number(cur.soldCount) || 0) - 1), lastSold: s.prev.lastSold || null, updatedAt: Date.now() };
+    log = log.filter((l) => l !== s.entry); lsSet(LS_LOG, log); renderLog();
+    try { await store.put(r); } catch {}
+    toast("Sotuv bekor qilindi");
+    showFound(r, s.prev);
+  }
+  function showSold(s) {
+    const p = s.u, unit = p.unit || "dona";
+    const card = h("div", { class: "result sold", role: "status" },
+      h("div", { class: "band" }, svg(ICON_OUT), "Sotildi · ombordan chiqdi"),
+      h("div", { class: "body" },
+        h("p", { class: "pname", text: p.name || "Nomsiz mahsulot" }),
+        h("div", { class: "code", text: p.code }),
+        h("dl", { class: "kv" },
+          h("dt", { text: "Omborda qoldi" }), h("dd", {}, h("span", { class: "qty-big", text: num(p.qty) }), " " + unit + (p.qty <= 0 ? " · tugadi" : "")),
+          h("dt", { text: "Narxi" }), h("dd", { text: p.price ? num(p.price) + " so'm" : "—" }),
+          h("dt", { text: "Jami sotilgan" }), h("dd", { text: `${num(p.soldCount)} ${unit}` }),
+          h("dt", { text: "Sotilgan vaqti" }), h("dd", { text: when(p.lastSold) }),
+        ),
+        h("div", { class: "row" },
+          h("button", { class: "btn", type: "button", onclick: () => undoSell(s) }, "Bekor qilish"),
+          nextBtn(),
+        ),
+      ));
+    $("#result").replaceChildren(card);
+  }
+  async function sellScan(code, existing, format) {
+    if (!existing) {
+      beep("new");
+      addLog({ code, at: Date.now(), status: "new", name: "" });
+      $("#result").replaceChildren(h("div", { class: "result new", role: "status" },
+        h("div", { class: "band" }, svg(ICON_NEW), "Begona mahsulot · omborda yo'q"),
+        h("div", { class: "body" },
+          h("p", { class: "hint", text: "Bu kod omborga qo'shilmagan, shuning uchun sotuvga yozib bo'lmaydi." }),
+          h("div", { class: "code", text: code + (format ? "  ·  " + format : "") }),
+          h("div", { class: "row" },
+            h("button", { class: "btn", type: "button", onclick: () => showNew(code, format) }, "Omborga qo'shish"),
+            nextBtn(),
+          ),
+        )));
+      return;
+    }
+    if ((Number(existing.qty) || 0) <= 0) {
+      beep("new");
+      $("#result").replaceChildren(h("div", { class: "result new", role: "status" },
+        h("div", { class: "band" }, svg(ICON_NEW), "Omborda qolmagan"),
+        h("div", { class: "body" },
+          h("p", { class: "pname", text: existing.name || "Nomsiz mahsulot" }),
+          h("div", { class: "code", text: code }),
+          h("p", { class: "hint", text: `Hisob bo'yicha qoldiq 0. Oldin ${num(existing.soldCount || 0)} ${existing.unit || "dona"} sotilgan, oxirgisi: ${when(existing.lastSold)}.` }),
+          h("div", { class: "row" },
+            h("button", { class: "btn", type: "button", onclick: async () => { const s = await sellOne(code); if (s) showSold(s); } }, "Baribir sotildi deb yozish"),
+            nextBtn(),
+          ),
+        )));
+      return;
+    }
+    beep("found");
+    const s = await sellOne(code);
+    if (s) showSold(s);
   }
 
   function nextBtn() {
@@ -501,6 +610,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
           h("dt", { text: "Skanerlangan" }), h("dd", { text: `${p.scanCount} marta` }),
           h("dt", { text: "Oldingi skaner" }), h("dd", { text: when(before.lastScan || before.createdAt) }),
           h("dt", { text: "Omborga qo'shilgan" }), h("dd", { text: when(p.createdAt) }),
+          p.soldCount ? h("dt", { text: "Sotilgan" }) : null, p.soldCount ? h("dd", { text: `${num(p.soldCount)} ${p.unit || "dona"} · oxirgisi ${when(p.lastSold)}` }) : null,
           p.note ? h("dt", { text: "Izoh" }) : null, p.note ? h("dd", { text: p.note }) : null,
         ),
         h("div", { class: "qty" },
@@ -509,6 +619,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
           qtyB,
           h("button", { class: "btn", type: "button", "aria-label": "Bittaga ko'paytirish", onclick: () => change(1) }, "+"),
         ),
+        h("button", { class: "btn primary", type: "button", onclick: async () => { const s = await sellOne(p.code); if (s) showSold(s); } }, "Sotildi — ombordan chiqarish (−1)"),
         h("div", { class: "row" },
           h("button", { class: "btn", type: "button", onclick: () => openEditor(store.get(p.code) || p) }, "Tahrirlash"),
           nextBtn(),
@@ -583,7 +694,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Mahsulotni tahrirlash" },
       h("h3", { text: "Tahrirlash" }),
       h("div", { class: "code", text: p.code }),
-      h("p", { class: "hint", text: `Qo'shilgan: ${when(p.createdAt)} · Skanerlangan: ${p.scanCount || 1} marta` }),
+      h("p", { class: "hint", text: `Qo'shilgan: ${when(p.createdAt)} · Skanerlangan: ${p.scanCount || 1} marta${p.soldCount ? ` · Sotilgan: ${num(p.soldCount)} (oxirgisi ${when(p.lastSold)})` : ""}` }),
       productForm(p, async (vals) => {
         const u = { ...p, ...vals, updatedAt: Date.now() };
         try { await store.put(u); } catch { return; }
@@ -615,8 +726,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     box.replaceChildren(h("div", { class: "list" }, rows.map((p) =>
       h("button", { class: "item", type: "button", onclick: () => openEditor(p) },
         h("span", { class: "n", text: p.name || "Nomsiz" }),
-        h("span", { class: "q" }, h("b", { text: num(p.qty) }), h("span", { text: p.unit || "dona" })),
-        h("span", { class: "c", text: p.code + (p.category ? "  ·  " + p.category : "") }),
+        h("span", { class: "q" }, h("b", { class: (Number(p.qty) || 0) <= 0 ? "zero" : null, text: num(p.qty) }), h("span", { text: (Number(p.qty) || 0) <= 0 ? "tugagan" : p.unit || "dona" })),
+        h("span", { class: "c", text: p.code + (p.category ? "  ·  " + p.category : "") + (p.soldCount ? "  ·  sotilgan " + num(p.soldCount) : "") }),
       ))));
   }
   function renderLog() {
@@ -625,7 +736,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     $("#btn-clear-log").hidden = false;
     box.replaceChildren(h("div", { class: "list" }, log.map((l) => {
       const p = store.get(l.code);
-      const status = l.status === "found" ? h("span", { class: "pill found", text: "Oldin bor edi" }) : h("span", { class: "pill new", text: l.added ? "Yangi · qo'shildi" : "Begona" });
+      const status = l.status === "sold" ? h("span", { class: "pill sold", text: "Sotildi" })
+        : l.status === "found" ? h("span", { class: "pill found", text: "Oldin bor edi" }) : h("span", { class: "pill new", text: l.added ? "Yangi · qo'shildi" : "Begona" });
       return h("button", { class: "item", type: "button", onclick: () => p ? openEditor(p) : (switchTab("scan"), handleCode(l.code)) },
         h("span", { class: "n", text: (p && p.name) || l.name || "Noma'lum mahsulot" }),
         h("span", { class: "q" }, status, h("span", { style: "display:block;margin-top:4px", text: when(l.at) })),
@@ -698,14 +810,41 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   function nextScan() {
     $("#result").replaceChildren();
     holdCode = lastCode; holdUntil = Date.now() + 1500;
-    lastCode = "";
+    lastCode = ""; votes.clear();
     resumeCamera();
   }
+  // Kuchli kodlar (2D, xatoni tuzatuvchi) bir marta o'qilsa yetadi; zaif chiziqli kodlar (UPC-E, EAN-8, Code39, Codabar, ITF...)
+  // xira kadrda EAN-13 ning bir qismidan yoki shovqindan "o'qilib" qolishi mumkin, shuning uchun ular bir necha marta bir xil chiqishi shart.
+  const STRONG = new Set(["qr_code", "micro_qr", "rm_qr", "data_matrix", "aztec", "pdf417", "maxi_code"]);
+  const WEAK = new Set(["upc_e", "ean_8", "code_39", "code_93", "codabar", "itf", "databar", "databar_limited", "databar_expanded", "dx_film_edge", "code_11"]);
+  const need = (f) => (STRONG.has(f) ? 1 : WEAK.has(f) ? 3 : 2);
+  const rank = (r) => (STRONG.has(r.format) || r.format === "ean_13" || r.format === "upc_a" ? 2 : WEAK.has(r.format) ? 0 : 1);
   function pickBest(res) {
     const ok = (res || []).filter((r) => r && r.rawValue);
     if (!ok.length) return null;
     const area = (r) => (r.boundingBox ? r.boundingBox.width * r.boundingBox.height : 0);
-    return ok.sort((a, b) => area(b) - area(a))[0];
+    return ok.sort((a, b) => rank(b) - rank(a) || area(b) - area(a))[0];
+  }
+  const votes = new Map();
+  let lastLongAt = 0;
+  function vote(res, now) {
+    for (const [k, v] of votes) if (now - v.t > 1500) votes.delete(k);
+    const ok = (res || []).filter((r) => r && r.rawValue);
+    if (ok.some((r) => r.format === "ean_13" || r.format === "upc_a")) lastLongAt = now;
+    let best = null;
+    for (const r of ok) {
+      // EAN-13 ko'rinib turgan paytda UPC-E / EAN-8 natijalari — uning yarmi, haqiqiy kod emas
+      if ((r.format === "upc_e" || r.format === "ean_8") && now - lastLongAt < 1500) continue;
+      const code = normCode(r.rawValue, r.format);
+      if (!code) continue;
+      const v = votes.get(code) || { n: 0 };
+      v.n++; v.t = now; v.f = r.format; votes.set(code, v);
+      // omborda bor kod — darhol; yangi kod — yetarlicha tasdiqlangandan keyin
+      if (v.n >= need(r.format) || store.get(code)) {
+        if (!best || rank(r) > rank(best.r) || (rank(r) === rank(best.r) && v.n > best.n)) best = { code, r, n: v.n };
+      }
+    }
+    return best;
   }
   function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {} }
 
@@ -831,14 +970,15 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         drawFrame(video, video.videoWidth, video.videoHeight, crop, boost, scale);
         src = canvas;
       }
-      const best = pickBest(await det.detect(src));
-      if (best && camState === "running") {
-        const code = normCode(best.rawValue, best.format), now = Date.now();
-        if (code === holdCode && now < holdUntil) holdUntil = now + 1500;
-        else {
-          holdCode = "";
+      const res = await det.detect(src), now = Date.now();
+      const held = (res || []).some((r) => r && r.rawValue && normCode(r.rawValue, r.format) === holdCode);
+      if (holdCode && now < holdUntil && held) { holdUntil = now + 1500; votes.clear(); }
+      else {
+        const best = camState === "running" ? vote(res, now) : null;
+        if (best) {
+          holdCode = ""; votes.clear();
           const aim = $("#aim"); aim.classList.add("hit"); setTimeout(() => aim.classList.remove("hit"), 700);
-          await handleCode(code, fmtName(best.format));
+          await handleCode(best.code, fmtName(best.r.format));
         }
       }
     } catch {}
@@ -909,10 +1049,10 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   }
   const stamp = () => new Date().toISOString().slice(0, 10);
   $("#btn-csv").addEventListener("click", () => {
-    const cols = ["code", "name", "category", "price", "qty", "unit", "scanCount", "createdAt", "lastScan", "note"];
-    const head = ["Kod", "Nomi", "Toifa", "Narxi", "Miqdori", "Birligi", "Skanerlangan", "Qo'shilgan", "Oxirgi skaner", "Izoh"];
+    const cols = ["code", "name", "category", "price", "qty", "unit", "soldCount", "lastSold", "scanCount", "createdAt", "lastScan", "note"];
+    const head = ["Kod", "Nomi", "Toifa", "Narxi", "Qoldiq", "Birligi", "Sotilgan", "Oxirgi sotuv", "Skanerlangan", "Qo'shilgan", "Oxirgi skaner", "Izoh"];
     const esc = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const lines = [head.join(";")].concat(store.all().map((p) => cols.map((c) => esc(c === "createdAt" || c === "lastScan" ? when(p[c]) : p[c])).join(";")));
+    const lines = [head.join(";")].concat(store.all().map((p) => cols.map((c) => esc(c === "createdAt" || c === "lastScan" || c === "lastSold" ? (p[c] ? when(p[c]) : "") : p[c])).join(";")));
     saveFile(`ombor-${stamp()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
   });
   $("#btn-json").addEventListener("click", () => saveFile(`ombor-zaxira-${stamp()}.json`, JSON.stringify(store.all(), null, 1), "application/json"));
