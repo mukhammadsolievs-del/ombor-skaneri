@@ -224,6 +224,8 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
       <b>Telefon omborga ulanmagan</b>
       <p class="hint">Boshqa telefondagi «Telefon ulash» havolasini (Skaner ilovasi → Ombor) shu telefonda oching yoki ombor kodini kiriting.</p>
       <form id="join-form"><input type="text" id="join-code" placeholder="Ombor kodi yoki havola" autocomplete="off" aria-label="Ombor kodi yoki havola"><button class="btn" type="submit">Ulanish</button></form>
+      <p class="hint">Birinchi marta ishlatyapsizmi? Yangi ombor oching — keyin boshqa telefonlarni Skaner → Ombor → «Telefon ulash» orqali ulaysiz.</p>
+      <button class="btn" type="button" id="btn-new-ombor">Yangi ombor ochish</button>
     </div>
 
     <!-- SOTUV (asosiy sahifa) -->
@@ -363,6 +365,8 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     return el;
   }
   const icon = (name) => svg(ICONS[name]);
+  // replaceChildren, lekin null/false qiymatlarni tashlab yuboradi (aks holda «null» matn bo'lib chiqadi)
+  const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
   function cyrb53(str, seed = 0) {
     let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
     for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
@@ -513,7 +517,8 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     });
   }
   let renderQueued = false;
-  function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderAll(); }); }
+  // requestAnimationFrame emas: u fondagi oynada to'xtab qoladi, ma'lumot kelsa ham ekran yangilanmaydi
+  function scheduleRender() { if (renderQueued) return; renderQueued = true; setTimeout(() => { renderQueued = false; renderAll(); }, 16); }
 
   // changes: [{coll, id, set, merge?, inc?: {field: n}} | {coll, id, del: true}]
   function write(changes) {
@@ -706,14 +711,14 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
   function renderMoney() {
     const r = curRate(), today = D.kurs.get(dstr(Date.now())), cash = cashBalance(), last = rateList().slice(-2);
     const diff = last.length === 2 && today ? N(last[1].rate) - N(last[0].rate) : 0;
-    $("#money").replaceChildren(
+    fill($("#money"), 
       h("button", { class: "mcard" + (today ? "" : " warn"), type: "button", onclick: rateSheet },
         h("small", { text: "Dollar kursi" }), h("b", { text: num(r) }),
         h("span", { text: today ? (today.source === "cbu" ? "Markaziy bank" : "qo'lda") + (diff ? ` · ${diff > 0 ? "+" : ""}${num(diff)}` : "") : "Bugungi kurs olinmagan" })),
       h("button", { class: "mcard", type: "button", onclick: kassaSheet },
         h("small", { text: "Kassa" }), h("b", { text: som(cash.som) }), h("span", { text: usd(cash.usd) + " · bosing: almashtirish" })));
     const pi = priceIssues(), n = pi.loss.length + pi.low.length;
-    $("#price-warn").replaceChildren(n ? h("button", { class: "banner", type: "button", onclick: () => { state.narxFilter = "issue"; switchTab("narx"); renderNarx(); } },
+    fill($("#price-warn"), n ? h("button", { class: "banner", type: "button", onclick: () => { state.narxFilter = "issue"; switchTab("narx"); renderNarx(); } },
       icon("warn"), h("span", { text: (pi.loss.length ? `${pi.loss.length} ta tovar zararga sotilyapti` : "") + (pi.loss.length && pi.low.length ? ", " : "") +
         (pi.low.length ? `${pi.low.length} ta tovar ustamasi ${MIN_MARGIN}% dan kam` : "") + " — kurs bo'yicha narxlarni yangilang" })) : null);
   }
@@ -725,19 +730,19 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     for (const o of D.ops.values()) if (o.type === "sotuv" && N(o.at) >= dayStart()) { if (o.kind === "nasiya") nasiyaToday += N(o.total); else optomToday += N(o.total); }
     const tile = (key, ic, name, sum, onclick) => h("button", { class: "tile t-" + key, type: "button", onclick },
       h("div", { class: "ic" }, icon(ic)), h("b", { text: name }), h("span", { class: "m", text: num(sum) }), h("small", { text: "bugun, so'm" }));
-    $("#tiles").replaceChildren(
+    fill($("#tiles"), 
       tile("dona", "dona", "Dona", today.shop, () => saleForm(null, "dona")),
       tile("optom", "optom", "Optom", optomToday, () => saleForm(null, "optom")),
       tile("nasiya", "nasiya", "Nasiya", nasiyaToday, () => saleForm(null, "nasiya")),
     );
-    $("#today-stats").replaceChildren(stat("Jami savdo, so'm", num(today.allSales), true), stat("Savdo, dollarda", usd(today.salesUsd)), stat("Foyda, dollarda", usd(today.profitUsd)),
+    fill($("#today-stats"), stat("Jami savdo, so'm", num(today.allSales), true), stat("Savdo, dollarda", usd(today.salesUsd)), stat("Foyda, dollarda", usd(today.profitUsd)),
       stat("Nasiyaga ketdi, so'm", num(today.newDebt)), stat("Nasiya yig'ildi, so'm", num(today.collected)), stat("Firmaga berildi", usd(today.toFirmUsd)));
-    $("#sales-list").replaceChildren(opsList(opsSorted().filter((o) => o.type === "sotuv" || o.type === "chakana" || o.type === "kunlik").slice(0, 60),
+    fill($("#sales-list"), opsList(opsSorted().filter((o) => o.type === "sotuv" || o.type === "chakana" || o.type === "kunlik").slice(0, 60),
       { byDay: true, daySum: true, empty: "Bugun hali sotuv yo'q. Yuqoridagi Dona, Optom yoki Nasiya tugmasini bosing." }));
     $("#today-stats").classList.add("t-optom");
-    $("#month-stats").replaceChildren(stat("Savdo", usd(month.salesUsd), true), stat("Foyda", usd(month.profitUsd)), stat("Yuk keldi", usd(month.kirimUsd)));
+    fill($("#month-stats"), stat("Savdo", usd(month.salesUsd), true), stat("Foyda", usd(month.profitUsd)), stat("Yuk keldi", usd(month.kirimUsd)));
     const days = dailyTotals().slice(0, 31);
-    $("#days").replaceChildren(!days.length ? emptyBox("Hali savdo kiritilmagan. «Kunlik savdo summasini kiritish» tugmasini bosing.") :
+    fill($("#days"), !days.length ? emptyBox("Hali savdo kiritilmagan. «Kunlik savdo summasini kiritish» tugmasini bosing.") :
       h("div", { class: "list t-optom" }, days.map((d) => h("button", { class: "item", type: "button", onclick: () => daySheet(d) },
         h("span", { class: "n", text: d.day === dstr(Date.now()) ? "Bugun, " + dshow(d.at) : dshow(d.at) }),
         h("span", { class: "q" }, h("b", { text: num(d.retail + d.optom) }), h("span", { text: "so'm" })),
@@ -860,18 +865,18 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     narxPending = false;
     const pi = priceIssues(), issues = new Set([...pi.loss, ...pi.low].map((p) => p.code));
     if (state.narxFilter === "issue" && !issues.size) state.narxFilter = "all";
-    $("#narx-filter").replaceChildren(
+    fill($("#narx-filter"), 
       h("button", { type: "button", role: "radio", "aria-checked": String(state.narxFilter !== "issue"), text: "Barcha tovarlar", onclick: () => { state.narxFilter = "all"; renderNarx(); } }),
       h("button", { type: "button", role: "radio", "aria-checked": String(state.narxFilter === "issue"), text: `Narxi past (${issues.size})`, onclick: () => { state.narxFilter = "issue"; renderNarx(); } }));
     // eski tovarlar: tannarx faqat so'mda — bir marta dollarga o'tkazish
     const legacy = [...D.products.values()].filter((p) => N(p.cost) > 0 && !(N(p.costUsd) > 0));
-    $("#narx-migrate").replaceChildren(legacy.length ? h("button", { class: "banner", type: "button", onclick: () => migrateCosts(legacy) }, icon("warn"),
+    fill($("#narx-migrate"), legacy.length ? h("button", { class: "banner", type: "button", onclick: () => migrateCosts(legacy) }, icon("warn"),
       h("span", { text: `${legacy.length} ta tovar tannarxi so'mda yozilgan. Bosing — bugungi kurs (${num(curRate())}) bo'yicha dollarga o'tkaziladi.` })) : null);
     const all = productsSorted(), q = lc($("#narx-search").value);
     const rows = all.filter((p) => narxMatch(p, q) && (state.narxFilter !== "issue" || issues.has(p.code)));
-    if (!all.length) { box.replaceChildren(emptyBox("Tovarlar yo'q. Ombor yoki Firma → «Yuk keldi» orqali qo'shing.")); return; }
-    if (!rows.length) { box.replaceChildren(emptyBox("Hech narsa topilmadi")); return; }
-    box.replaceChildren(h("div", { class: "list" }, rows.map(priceRow)));
+    if (!all.length) { fill(box, emptyBox("Tovarlar yo'q. Ombor yoki Firma → «Yuk keldi» orqali qo'shing.")); return; }
+    if (!rows.length) { fill(box, emptyBox("Hech narsa topilmadi")); return; }
+    fill(box, h("div", { class: "list" }, rows.map(priceRow)));
   }
   function migrateCosts(list) {
     const r = curRate(), now = Date.now();
@@ -962,9 +967,9 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
       pctL.textContent = how.value === "markup" ? "Ustama, %" : "Necha foiz (+ oshirish, − tushirish)";
       roundF.hidden = how.value === "costUsd";
       const list = pick();
-      if (!N(pct.value) && how.value !== "markup") { preview.replaceChildren(h("p", { class: "hint", text: `${list.length} ta tovar tanlandi. Foizni kiriting.` })); return; }
+      if (!N(pct.value) && how.value !== "markup") { fill(preview, h("p", { class: "hint", text: `${list.length} ta tovar tanlandi. Foizni kiriting.` })); return; }
       const rows = list.map((p) => [p, change(p)]).filter(([, c]) => c).slice(0, 6);
-      preview.replaceChildren(h("p", { class: "hint", text: `${list.filter((p) => change(p)).length} ta tovar o'zgaradi. Namuna:` }),
+      fill(preview, h("p", { class: "hint", text: `${list.filter((p) => change(p)).length} ta tovar o'zgaradi. Namuna:` }),
         h("table", { class: "items" }, h("tbody", {}, rows.map(([p, [a, b, f]]) => h("tr", {}, h("td", { text: p.name }), h("td", { class: "r", text: `${fmt(a, f)} → ${fmt(b, f)}` }))))));
     }
     [scope, how, pct, round].forEach((el) => { el.addEventListener("input", upd); el.addEventListener("change", upd); });
@@ -996,13 +1001,13 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
   // ---------- render: ombor ----------
   function renderOmbor() {
     const all = productsSorted(), sv = stockValue();
-    $("#ombor-stats").replaceChildren(stat("Xil tovar", num(all.length)), stat("Jami miqdor", num(sv.q)), stat("Tannarxda", usd(sv.usd), true));
+    fill($("#ombor-stats"), stat("Xil tovar", num(all.length)), stat("Jami miqdor", num(sv.q)), stat("Tannarxda", usd(sv.usd), true));
     const q = lc($("#ombor-search").value);
     const rows = q ? all.filter((p) => lc(p.name).includes(q) || lc(p.code).includes(q) || lc(p.category).includes(q)) : all;
     const box = $("#ombor-list");
-    if (!all.length) { box.replaceChildren(emptyBox("Ombor bo'sh. «Yangi tovar» tugmasi yoki Firma → «Yuk keldi» orqali tovar qo'shing.")); return; }
-    if (!rows.length) { box.replaceChildren(emptyBox("Hech narsa topilmadi")); return; }
-    box.replaceChildren(h("div", { class: "list" }, rows.map((p) => {
+    if (!all.length) { fill(box, emptyBox("Ombor bo'sh. «Yangi tovar» tugmasi yoki Firma → «Yuk keldi» orqali tovar qo'shing.")); return; }
+    if (!rows.length) { fill(box, emptyBox("Hech narsa topilmadi")); return; }
+    fill(box, h("div", { class: "list" }, rows.map((p) => {
       const qty = N(p.qty);
       return h("button", { class: "item", type: "button", onclick: () => productSheet(p) },
         h("span", { class: "n", text: p.name || "Nomsiz" }),
@@ -1029,14 +1034,14 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
   function renderNasiya() {
     const B = balances().c, m = period(monthStart());
     let total = 0, n = 0; for (const v of B.values()) if (v > 0.5) { total += v; n++; }
-    $("#nasiya-stats").replaceChildren(stat("Jami nasiya", num(Math.round(total)), true), stat("Qarzdorlar", num(n)), stat("Oyda yig'ildi", num(m.collected)));
+    fill($("#nasiya-stats"), stat("Jami nasiya", num(Math.round(total)), true), stat("Qarzdorlar", num(n)), stat("Oyda yig'ildi", num(m.collected)));
     document.querySelectorAll("#nasiya-filter button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === state.nfilter)));
     const q = lc($("#nasiya-search").value);
     let list = [...D.customers.values()];
     if (state.nfilter === "debt") list = list.filter((c) => (B.get(c.id) || 0) > 0.5);
     if (q) list = list.filter((c) => lc(c.name).includes(q) || lc(c.phone).includes(q));
     list.sort((a, b) => state.nfilter === "debt" ? (B.get(b.id) || 0) - (B.get(a.id) || 0) : String(a.name).localeCompare(String(b.name), "uz"));
-    $("#nasiya-list").replaceChildren(partyList("cust", list, B, (id) => openParty("cust", id),
+    fill($("#nasiya-list"), partyList("cust", list, B, (id) => openParty("cust", id),
       D.customers.size ? (state.nfilter === "debt" ? "Qarzdor mijoz yo'q" : "Topilmadi") : "Mijozlar yo'q. «Mijoz» tugmasi bilan qo'shing yoki optom sotuvda yangi mijoz kiriting."));
     const show = state.cust && D.customers.has(state.cust);
     $("#nasiya-main").hidden = !!show; $("#nasiya-detail").hidden = !show;
@@ -1045,10 +1050,10 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
   function renderFirma() {
     const B = balances().f, m = period(monthStart());
     let total = 0; for (const v of B.values()) if (v > 0.005) total += v;
-    $("#firma-stats").replaceChildren(stat("Qarzimiz", usd(total), true), stat("Oyda yuk keldi", usd(m.kirimUsd)), stat("Oyda to'landi", usd(m.toFirmUsd)));
+    fill($("#firma-stats"), stat("Qarzimiz", usd(total), true), stat("Oyda yuk keldi", usd(m.kirimUsd)), stat("Oyda to'landi", usd(m.toFirmUsd)));
     const list = [...D.firms.values()].sort((a, b) => (B.get(b.id) || 0) - (B.get(a.id) || 0) || String(a.name).localeCompare(String(b.name), "uz"));
-    $("#firma-list").replaceChildren(partyList("firm", list, B, (id) => openParty("firm", id), "Firmalar yo'q. «Yangi firma» yoki «Yuk keldi» orqali qo'shing."));
-    $("#firma-ops").replaceChildren(opsList(opsSorted().filter((o) => TYPES[o.type].party === "firm").slice(0, 30), { empty: "Hali yuk kelmagan" }));
+    fill($("#firma-list"), partyList("firm", list, B, (id) => openParty("firm", id), "Firmalar yo'q. «Yangi firma» yoki «Yuk keldi» orqali qo'shing."));
+    fill($("#firma-ops"), opsList(opsSorted().filter((o) => TYPES[o.type].party === "firm").slice(0, 30), { empty: "Hali yuk kelmagan" }));
     const show = state.firm && D.firms.has(state.firm);
     $("#firma-main").hidden = !!show; $("#firma-detail").hidden = !show;
     if (show) renderPartyDetail("firm", state.firm, B);
@@ -1060,7 +1065,7 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     const raw = B.get(id) || 0, v = isC ? Math.round(raw) : (Math.abs(raw) < 0.005 ? 0 : r2(raw));
     const ops = opsSorted().filter((o) => (isC ? o.customerId : o.firmId) === id);
     const back = () => { state[kind] = null; isC ? renderNasiya() : renderFirma(); };
-    $(isC ? "#nasiya-detail" : "#firma-detail").replaceChildren(
+    fill($(isC ? "#nasiya-detail" : "#firma-detail"), 
       h("button", { class: "btn ghost", type: "button", onclick: back }, icon("back"), isC ? "Nasiya" : "Firmalar"),
       h("div", { class: "card" },
         h("p", { class: "nm", text: p.name }),
@@ -1442,7 +1447,7 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
       return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()];
     }
     function draw() {
-      seg.replaceChildren(
+      fill(seg, 
         h("button", { type: "button", role: "radio", "aria-checked": String(mode === "day"), text: "Kunlik", onclick: () => { mode = "day"; draw(); } }),
         h("button", { type: "button", role: "radio", "aria-checked": String(mode === "month"), text: "Oylik ($)", onclick: () => { mode = "month"; draw(); } }));
       const [from, to] = range(), s = period(from, to), isM = mode === "month";
@@ -1460,7 +1465,7 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
         h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x, i) => h("td", { class: i ? "r" : null, text: x }))))),
         foot ? h("tfoot", {}, h("tr", {}, foot.map((x, i) => h("th", { class: i ? "r" : null, text: x })))) : null);
       const both = (somV, usdV) => `${som(somV)} · ${usd(usdV)}`;
-      body.replaceChildren(
+      fill(body, 
         seg, isM ? fld("Oy", monthIn) : fld("Sana", date),
         h("p", { class: "hint", text: (isM ? `${title} oyi` : day === dayStart() ? "Bugun, soat " + tshow(Date.now()) + " holatiga" : title + " kuni") + ` · qarzlar, kassa va ombor — hozirgi holat · kurs ${num(rate)}` }),
         h("h2", { class: "sec", text: "Savdo" }),
@@ -1636,6 +1641,15 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
   $("#btn-bulk").addEventListener("click", bulkSheet);
   $("#nasiya-search").addEventListener("input", renderNasiya);
   document.querySelectorAll("#nasiya-filter button").forEach((b) => b.addEventListener("click", () => { state.nfilter = b.dataset.f; renderNasiya(); }));
+  // yangi ombor: 28 belgili tasodifiy kod (uni bilgan telefon omborga kira oladi — kod sir saqlanadi)
+  let newArmed = false;
+  $("#btn-new-ombor").addEventListener("click", (e) => {
+    if (!newArmed) { newArmed = true; e.target.textContent = "Ha, yangi bo'sh ombor ochish"; return; }
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", rnd = new Uint32Array(28);
+    crypto.getRandomValues(rnd);
+    const id = [...rnd].map((x) => abc[x % abc.length]).join("");
+    lsSet(LS_OMBOR, id); location.reload();
+  });
   $("#join-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const s = $("#join-code").value.trim(), m = s.match(/#o-([A-Za-z0-9]{20,40})$/), id = m ? m[1] : OMBOR_RE.test(s) ? s : "";
