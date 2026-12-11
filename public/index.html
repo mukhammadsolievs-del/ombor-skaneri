@@ -35,9 +35,12 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; }
+body { overflow-x: hidden; touch-action: manipulation; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); -webkit-tap-highlight-color: transparent; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
 button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { font-size: 16px; } /* 16px dan kichik bo'lsa iPhone maydon bosilganda ekranni kattalashtiradi */
 button { cursor: pointer; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -46,11 +49,12 @@ a { color: inherit; }
 header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--head); color: var(--head-ink);
   padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-header.top h1 { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+header.top h1 { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; flex: none; }
 .sync { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #8a99a3; }
 .dot.on { background: #5cc98a; } .dot.warn { background: #f0a050; }
-@media (max-width: 440px) { .sync.ok #sync-text { display: none; } header.top h1 { font-size: 18px; } }
+@media (max-width: 440px) { .sync.quiet #sync-text { display: none; } header.top h1 { font-size: 18px; } }
+.hbtn.off { visibility: hidden; } /* joy oldindan ajratilgan — paydo bo'lganda sarlavha siljimaydi */
 .hright { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hbtn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 600; min-height: 36px; white-space: nowrap; }
 .hbtn svg { width: 18px; height: 18px; }
@@ -60,6 +64,10 @@ header.top h1 { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: .0
 ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .me { font-size: 11px; font-weight: 700; color: var(--ok); text-transform: uppercase; letter-spacing: .04em; margin-left: 6px; }
 
+.boot { position: fixed; inset: 0; display: grid; place-items: center; z-index: 4; pointer-events: none; color: var(--muted); font-size: 14px; }
+.boot i { display: block; width: 34px; height: 34px; margin: 0 auto 10px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ok); }
+@media (prefers-reduced-motion: no-preference) { .boot i { animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } }
+main.booting > * { visibility: hidden; }
 main { flex: 1; padding-block: 16px 100px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
 .view { display: flex; flex-direction: column; gap: 14px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -212,7 +220,8 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
 .mcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mcard small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
 .mcard b { font: 800 18px/1.15 var(--f-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.mcard span { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.mcard span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard { min-height: 70px; }
 .mcard.warn { border-color: var(--new); background: var(--new-bg); }
 .banner { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 2px solid var(--danger); background: transparent; color: var(--danger); border-radius: var(--r); padding: 10px 12px; font-weight: 600; font-size: 14px; }
 .banner svg { width: 22px; height: 22px; flex: none; }
@@ -227,11 +236,12 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     <h1>Do'kon hisobi</h1>
     <div class="hright">
       <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text">Yuklanmoqda…</span></div>
-      <button class="hbtn" type="button" id="btn-phones" aria-label="Telefon qo'shish va ulangan telefonlar" hidden><i data-icon="phone"></i>Ulash <b id="phones-count" hidden></b></button>
+      <button class="hbtn off" type="button" id="btn-phones" aria-label="Telefon qo'shish va ulangan telefonlar"><i data-icon="phone"></i>Ulash <b id="phones-count" hidden></b></button>
     </div>
   </header>
 
-  <main>
+  <div class="boot" id="boot"><div><i></i>Yuklanmoqda...</div></div>
+  <main class="booting">
     <div class="joincard" id="join" hidden>
       <b>Telefon omborga ulanmagan</b>
       <p class="hint">Ulangan telefonda tepadagi <b>«Ulash»</b> tugmasini bosing va chiqqan QR kodni shu telefon kamerasi bilan skanerlang. Yoki yuborilgan havolani shu yerga qo'ying.</p>
@@ -505,37 +515,57 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     dot.className = "dot";
     const map = { loading: ["Yuklanmoqda…", "warn"], slow: ["Aloqa sekin", "warn"], error: ["Aloqa yo'q", "warn"], nojoin: ["Omborga ulanmagan", "warn"], demo: ["Sinov", "warn"], cloud: ["Umumiy ombor", "on"] };
     const [t, c] = map[s] || map.loading; txt.textContent = t; dot.classList.add(c);
-    dot.parentElement.classList.toggle("ok", c === "on"); // tor ekranda: hammasi joyida bo'lsa faqat yashil nuqta
+    // tor ekranda yozuv faqat muammo bo'lsa ko'rinadi (aks holda sarlavha uzunligi o'zgarib, sahifa siljiydi)
+    dot.parentElement.classList.toggle("quiet", s !== "error" && s !== "nojoin");
     dot.parentElement.title = t;
   }
 
   async function init() {
-    if (DEMO) { mode = "demo"; $("#demo-bar").hidden = false; setSync("demo"); seedDemo(); renderAll(); loaded = true; setTimeout(checkReport, 800); return; }
+    if (DEMO) { mode = "demo"; $("#demo-bar").hidden = false; setSync("demo"); seedDemo(); endBoot(); loaded = true; setTimeout(checkReport, 800); return; }
     const oid = omborId();
-    if (!oid) { setSync("nojoin"); $("#join").hidden = false; renderAll(); return; }
+    if (!oid) { setSync("nojoin"); $("#join").hidden = false; endBoot(); return; }
     setSync("loading"); renderAll();
     mode = "remote";
     const timer = setTimeout(() => setSync("slow"), 10000);
     let errShown = false;
     remote = remoteDb(oid, COLLS, (docs, full) => {
       if (full) for (const c of COLLS) D[c] = new Map();
+      let changed = full;
       for (const d of docs) {
         if (!D[d.coll]) continue;
-        if (d.deleted) D[d.coll].delete(d.id);
-        else if (d.coll !== "products" || (d.data && d.data.code)) D[d.coll].set(d.id, d.data);
+        const had = D[d.coll].get(d.id);
+        if (d.deleted) { if (had) { D[d.coll].delete(d.id); changed = true; } }
+        else if (d.coll !== "products" || (d.data && d.data.code)) {
+          // bir xil ma'lumot qayta kelsa (har tekshiruvda oxirgi 10 soniya qayta keladi) — ekranni qayta chizmaymiz
+          if (!had || JSON.stringify(had) !== JSON.stringify(d.data)) { D[d.coll].set(d.id, d.data); changed = true; }
+        }
       }
       clearTimeout(timer); errShown = false; ratesMemo = null;
       if (!loaded) {
-        loaded = true; setTimeout(checkReport, 1500); setTimeout(autoRate, 800);
-        heartbeat(true); $("#btn-phones").hidden = false;
-        if (joinedNow) toast("Telefon omborga ulandi ✓");
+        loaded = true; setTimeout(checkReport, 1500);
+        heartbeat(true); $("#btn-phones").classList.remove("off");
+        // bugungi kurs hali yo'q bo'lsa — uni olib bo'lgach (ko'pi bilan 2,5 soniya) sahifani ko'rsatamiz
+        Promise.race([autoRate(), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}).finally(() => {
+          endBoot();
+          if (joinedNow) toast("Telefon omborga ulandi ✓");
+        });
+        return;
       }
-      scheduleRender();
+      if (changed) scheduleRender(); // o'zgarish bo'lmasa ekranni qayta chizmaymiz
     }, (s, e) => {
       setSync(s);
+      if (s === "error") endBoot();
       if (s === "error" && !errShown) { errShown = true; toast("Ombor bilan aloqa yo'q" + (e && e.status >= 500 ? ": " + e.message : " — internetni tekshiring")); }
     });
   }
+  // birinchi ochilish: sahifa ma'lumot (va bugungi kurs) kelguncha yashirin turadi — keyin bir marta chiziladi, hech narsa sakramaydi
+  let booted = false;
+  function endBoot() {
+    if (booted) return; booted = true;
+    renderAll();
+    $("main").classList.remove("booting"); const b = $("#boot"); if (b) b.remove();
+  }
+  setTimeout(endBoot, 7000); // internet sekin bo'lsa ham 7 soniyadan keyin ko'rsatamiz
   let renderQueued = false;
   // requestAnimationFrame emas: u fondagi oynada to'xtab qoladi, ma'lumot kelsa ham ekran yangilanmaydi
   function scheduleRender() { if (renderQueued) return; renderQueued = true; setTimeout(() => { renderQueued = false; renderAll(); }, 16); }
