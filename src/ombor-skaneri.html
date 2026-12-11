@@ -42,8 +42,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { font-size: 16px; } /* 16px dan kichik bo'lsa iPhone maydon bosilganda ekranni kattalashtiradi */
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; }
-body { overflow-x: hidden; touch-action: manipulation; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { touch-action: manipulation; }
 /* iPhone: yonga surilish va "egiluvchan" chetni o'chirish; ilova bloki chetdan chiqqan narsani qirqadi (sticky sarlavha ishlashi uchun clip) */
 html, body { overscroll-behavior-x: none; max-width: 100%; }
 .app { overflow-x: hidden; overflow-x: clip; width: 100%; }
@@ -169,6 +169,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
 /* sheet */
 .sheet-wrap { position: fixed; inset: 0; z-index: 20; background: rgba(5, 10, 14, .55); display: flex; align-items: flex-end; justify-content: center; }
+/* oyna ichidagi aylantirish orqadagi sahifaga o'tmasin */
+.sheet-wrap, .sheet { overscroll-behavior: contain; }
 .sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 92%; overflow: auto; border-radius: 16px 16px 0 0;
   padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex; flex-direction: column; gap: 12px; }
@@ -289,6 +291,17 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
+  // oyna (sheet) ochiq bo'lsa orqadagi sahifa qotadi; yopilganda avvalgi joyiga qaytadi (iPhone'da orqa sahifa surilib ketmasin)
+  let sheetLocked = false, sheetY = 0;
+  function syncSheetLock() {
+    const open = !!document.querySelector(".sheet-wrap");
+    if (open === sheetLocked) return;
+    sheetLocked = open;
+    const s = document.body.style;
+    if (open) { sheetY = window.scrollY; Object.assign(s, { position: "fixed", top: -sheetY + "px", left: "0", right: "0", width: "100%" }); }
+    else { Object.assign(s, { position: "", top: "", left: "", right: "", width: "" }); window.scrollTo(0, sheetY); }
+  }
+  new MutationObserver(syncSheetLock).observe(document.body, { childList: true });
   const UNITS = ["dona", "kg", "litr", "metr", "quti", "pachka"];
   const LS_PRODUCTS = "ombor.products.v1";
   const LS_UNITS = "ombor.units.v1";
