@@ -1,7 +1,7 @@
 // API sinovi: netlify/functions/api.mjs ni xotiradagi PostgreSQL (PGlite) bilan tekshiradi. Neon kaliti kerak emas.
 //   npm test
 import assert from "node:assert/strict";
-import api, { useSqlForTests } from "../netlify/functions/api.mjs";
+import api, { useSqlForTests } from "../server/api.mjs";
 import { pgliteSql } from "./pglite-sql.mjs";
 
 useSqlForTests(pgliteSql()); // xotirada — har safar toza baza
@@ -70,6 +70,16 @@ await t("colls filtri (skaner faqat products, units)", async () => {
 });
 await t("boshqa ombor ma'lumoti ko'rinmaydi", async () => {
   assert.deepEqual((await sync(0, null, B)).json.docs, []);
+});
+await t("Vercel yo'nalishi: /api/index?route=sync va Vercel ulagichi", async () => {
+  const { GET } = await import("../api/index.mjs");
+  const r = await GET(new Request("http://x/api/index?route=sync&since=0", { headers: { "x-ombor": A } }));
+  assert.equal(r.status, 200); assert.ok((await r.json()).docs.length > 0);
+});
+await t("Netlify ulagichi", async () => {
+  const m = await import("../netlify/functions/api.mjs");
+  assert.equal(m.config.path, "/api/*");
+  assert.equal((await m.default(new Request("http://x/api/sync", { headers: { "x-ombor": A } }))).status, 200);
 });
 await t("kurs: Markaziy bank (internet kerak)", async () => {
   const r = await call("kurs");

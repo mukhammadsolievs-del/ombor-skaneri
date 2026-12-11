@@ -1,11 +1,11 @@
-// Mahalliy sinov serveri (Netlify CLI'siz): public/ sahifalari + /api → netlify/functions/api.mjs
+// Mahalliy sinov serveri (Vercel/Netlify CLI'siz): public/ sahifalari + /api → server/api.mjs
 //   npm run dev          — .env dagi DATABASE_URL (Neon) bilan
 //   npm run dev:local    — Neon'siz: kompyuterdagi vaqtinchalik PostgreSQL (PGlite, .pglite/ papkasi)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import api, { useSqlForTests } from "../netlify/functions/api.mjs";
+import api, { useSqlForTests } from "../server/api.mjs";
 
 const PORT = Number(process.env.PORT) || 8888;
 const ROOT = fileURLToPath(new URL("../public/", import.meta.url));
