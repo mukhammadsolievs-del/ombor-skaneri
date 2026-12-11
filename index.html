@@ -237,6 +237,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
     <!-- OMBOR -->
     <section class="view" id="view-stock" hidden>
+      <a class="btn primary" href="hisob.html" style="text-decoration:none">Do'kon hisobi: optom, nasiya, firma →</a>
       <div class="stats">
         <div class="stat"><b id="st-items">0</b><span>Mahsulot turi</span></div>
         <div class="stat"><b id="st-qty">0</b><span>Jami miqdor</span></div>
@@ -408,7 +409,11 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // ---------- storage: shared cloud db when available, otherwise this phone ----------
   const store = {
-    map: new Map(), units: new Map(), db: null, col: null, ucol: null, mode: "local", chains: new Map(),
+    map: new Map(), units: new Map(), db: null, col: null, ucol: null, root: null, mode: "local", chains: new Map(),
+    // Do'kon hisobi uchun: har bir sotuv umumiy "ops" ro'yxatiga yoziladi (kun yakuni hisoboti shu yerdan olinadi)
+    opsCol() { return this.mode === "firebase" ? this.root.collection("ops") : this.mode === "cloud" ? this.db.collection("ops") : null; },
+    addOp(op) { const c = this.opsCol(); if (c) c.doc(op.id).set(op).catch(() => {}); },
+    removeOp(id) { const c = this.opsCol(); if (c && id) c.doc(id).delete().catch(() => {}); },
     ref(id) { return this.mode === "firebase" ? this.col.doc(id) : this.db.collection("products").doc(id); },
     uref(id) { return this.mode === "firebase" ? this.ucol.doc(id) : this.db.collection("units").doc(id); },
     watchUnits(col) {
@@ -450,7 +455,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       const fs = firebase.firestore();
       try { await fs.enablePersistence({ synchronizeTabs: true }); } catch {}
       const local = this.all();
-      this.col = fs.collection("omborlar").doc(oid).collection("products");
+      this.root = fs.collection("omborlar").doc(oid);
+      this.col = this.root.collection("products");
       this.ucol = fs.collection("omborlar").doc(oid).collection("units");
       this.mode = "firebase"; this.map = new Map(); this.units = new Map();
       this.watchUnits(this.ucol);
@@ -596,16 +602,19 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   }));
   setMode(scanMode);
 
-  async function sellOne(code) {
+  async function sellOne(code, serial) {
     const cur = store.get(code); if (!cur) return null;
     const now = Date.now();
+    const price = Math.round(Number(cur.price) || 0), opId = "o-" + now.toString(36) + Math.random().toString(36).slice(2, 8);
+    store.addOp({ id: opId, type: "chakana", items: [{ code, name: cur.name || "", qty: 1, price, cost: Number(cur.cost) || 0, ...(serial ? { serial } : {}) }], total: price, paid: price, note: "", at: now, createdAt: now });
     const u = { ...cur, qty: Math.max(0, (Number(cur.qty) || 0) - 1), soldCount: (Number(cur.soldCount) || 0) + 1, lastSold: now, updatedAt: now };
     const entry = { code, at: now, status: "sold", name: cur.name || "" };
     addLog(entry);
     try { await store.put(u); } catch {}
-    return { u, prev: cur, entry };
+    return { u, prev: cur, entry, opId };
   }
   async function undoSell(s) {
+    store.removeOp(s.opId);
     if (s.serial) { if (s.unitPrev) store.putUnit(s.unitPrev).catch(() => {}); else store.removeUnit({ code: s.u.code, serial: s.serial }); }
     const cur = store.get(s.u.code) || s.u;
     const r = { ...cur, qty: (Number(cur.qty) || 0) + ((Number(s.prev.qty) || 0) > 0 ? 1 : 0), soldCount: Math.max(0, (Number(cur.soldCount) || 0) - 1), lastSold: s.prev.lastSold || null, updatedAt: Date.now() };
@@ -720,7 +729,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const now = Date.now();
     const unit = { ...(unitPrev || { code: p.code, serial, batch: x.batch || "", expiry: x.expiry || "", addedAt: 0 }), status: "sold", soldAt: now };
     store.putUnit(unit).catch(() => {});
-    const s = await sellOne(p.code);
+    const s = await sellOne(p.code, serial);
     if (!s) return;
     s.serial = serial; s.unitPrev = unitPrev; s.entry.serial = serial;
     showSold(s);

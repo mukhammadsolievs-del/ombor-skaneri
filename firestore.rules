@@ -3,8 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Faqat ombor kodini (kamida 20 belgi) biladigan telefonlar shu ombor ma'lumotlarini o'qiy va yoza oladi.
     // products = mahsulotlar, units = seriya raqamli donalar. Omborlar ro'yxatini ko'rish hech kimga ruxsat etilmagan.
+    // Do'kon hisobi (hisob.html): firms = firmalar, customers = mijozlar, ops = yuk/sotuv/to'lov/nasiya amallari.
     match /omborlar/{omborId}/{coll}/{docId} {
-      allow read, write: if omborId.size() >= 20 && coll in ['products', 'units'];
+      allow read, write: if omborId.size() >= 20 && coll in ['products', 'units', 'firms', 'customers', 'ops'];
     }
   }
 }
