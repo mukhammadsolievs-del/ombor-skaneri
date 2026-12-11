@@ -286,7 +286,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   const LS_LOG = "ombor.log.v1";
   const LS_OMBOR = "ombor.id.v1";
 
-  // Umumiy ombor: /api (Netlify funksiyasi) в†’ Neon PostgreSQL bazasi. Telefon har 5 soniyada yangilanishlarni oladi.
+  // Umumiy ombor: /api (Vercel funksiyasi) → Neon PostgreSQL bazasi. Telefon har 5 soniyada yangilanishlarni oladi.
   // false bo'lsa, ma'lumotlar faqat shu telefonda saqlanadi.
   const REMOTE = true;
   function remoteDb(oid, colls, onDocs, onStatus) {
@@ -303,7 +303,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       const mySeq = seq;
       try {
         const r = await call(`sync?since=${since}&colls=${colls.join(",")}`);
-        // yozuv yuborilayotgan paytda kelgan javob eskirgan bo'lishi mumkin вЂ” tashlab yuboramiz
+        // yozuv yuborilayotgan paytda kelgan javob eskirgan bo'lishi mumkin — tashlab yuboramiz
         if (mySeq === seq) { onDocs(r.docs || [], since === 0); since = Math.max(1, Number(r.now) - 10000); onStatus("cloud"); }
         else again = true;
       } catch (e) { onStatus("error", e); }
@@ -318,7 +318,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         seq++;
         const p = queue.then(() => call("write", { method: "POST", body: JSON.stringify({ changes }) }));
         queue = p.catch(() => {});
-        p.then(() => { seq++; tick(); }, () => { seq++; since = 0; tick(); }); // xato bo'lsa вЂ” hammasini qaytadan yuklaymiz
+        p.then(() => { seq++; tick(); }, () => { seq++; since = 0; tick(); }); // xato bo'lsa — hammasini qaytadan yuklaymiz
         return p;
       },
     };
@@ -492,8 +492,14 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         renderAll();
       }, (s, e) => {
         setSync(s);
-        if (s === "error" && !errShown) { errShown = true; toast("Umumiy ombor bilan aloqa yo'q" + (e && e.status >= 500 ? ": " + e.message : " вЂ” internetni tekshiring")); }
+        if (s === "error" && !errShown) { errShown = true; toast("Umumiy ombor bilan aloqa yo'q" + (e && e.status >= 500 ? ": " + e.message : " — internetni tekshiring")); }
       });
+      // bu telefonni "Ulangan telefonlar" ro'yxatida belgilash (Sotuv ilovasi bilan bir xil qurilma ID)
+      try {
+        let d = lsGet("ombor.device.v1", null);
+        if (!d || !d.id) { const ua = navigator.userAgent; d = { id: "d-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name: /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android telefon" : "Kompyuter" }; lsSet("ombor.device.v1", d); }
+        this.remote.write([{ coll: "devices", id: d.id, merge: true, set: { id: d.id, name: d.name, app: "skaner", lastSeen: Date.now() } }]).catch(() => {});
+      } catch {}
     },
     get(code) { return this.map.get(idFor(code)) || null; },
     all() { return [...this.map.values()]; },

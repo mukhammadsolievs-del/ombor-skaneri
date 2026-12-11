@@ -11,7 +11,7 @@
 import { neon } from "@neondatabase/serverless";
 
 const OMBOR_RE = /^[A-Za-z0-9]{20,40}$/;
-const COLLS = ["products", "units", "firms", "customers", "ops", "kurs"];
+const COLLS = ["products", "units", "firms", "customers", "ops", "kurs", "devices"];
 const CBU_URL = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/";
 let cbuCache = null; // { at, rate, date } — Markaziy bank kursi, 30 daqiqa saqlanadi
 
