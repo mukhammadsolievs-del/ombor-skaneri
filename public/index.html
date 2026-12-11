@@ -854,6 +854,57 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
     const qr = window.qrcode(0, "M"); qr.addData(text); qr.make();
     return qr.createDataURL(6, 2);
   }
+  // ---------- QR varaq: Sotuv + Skaner + Ulash (chop etish yoki yuborish uchun) ----------
+  // Ulash QR kodida ombor kodi bor — varaq faqat shu telefonda chiziladi, hech qayerga yuborilmaydi (siz yubormaguningizcha).
+  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const PHONE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#b85a00"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M11 18h2M12 8v5M9.5 10.5h5"/></g></svg>';
+  async function qrPoster() {
+    const oid = omborId(), o = location.origin;
+    const cards = [
+      { title: "SOTUV", sub: "Dona · Optom · Nasiya · Narx · Hisobot", url: o + "/", shown: location.host, color: "#1d7a46", icon: "icons/sotuv-192.png" },
+      { title: "SKANER", sub: "Kamera bilan kirim va sotuv", url: o + "/skaner.html", shown: location.host + "/skaner.html", color: "#1d2a33", icon: "icons/skaner-192.png" },
+      { title: "ULASH", sub: "Yangi telefonni shu omborga ulash", url: o + "/#o-" + oid, shown: "Faqat xodimlar uchun!", color: "#b85a00", icon: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHONE_SVG) },
+    ];
+    try { await document.fonts.ready; } catch {}
+    const W = 2100, H = 1060, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#17222a"; g.textAlign = "center"; g.font = "800 52px Archivo, 'Arial Narrow', sans-serif";
+    g.fillText("Do'kon hisobi — telefon kamerasi bilan skanerlang", W / 2, 90);
+    for (let i = 0; i < cards.length; i++) {
+      const k = cards[i], x = 60 + i * 680, y = 140, w = 620, hh = 880;
+      g.lineWidth = 8; g.strokeStyle = k.color; g.strokeRect(x, y, w, hh);
+      const [ic, qr] = await Promise.all([loadImg(k.icon), loadImg(await qrDataUrl(k.url))]);
+      g.imageSmoothingEnabled = true; g.drawImage(ic, x + 40, y + 36, 100, 100);
+      g.fillStyle = k.color; g.textAlign = "left"; g.font = "800 60px Archivo, 'Arial Narrow', sans-serif"; g.fillText(k.title, x + 165, y + 108);
+      g.imageSmoothingEnabled = false; g.drawImage(qr, x + 50, y + 170, 520, 520);
+      g.textAlign = "center"; g.fillStyle = "#5c6b76"; g.font = "500 28px 'IBM Plex Sans', sans-serif"; g.fillText(k.sub, x + w / 2, y + 750);
+      g.fillStyle = i === 2 ? "#b3261e" : "#17222a"; g.font = (i === 2 ? "700 " : "500 ") + "27px 'IBM Plex Sans', sans-serif"; g.fillText(k.shown, x + w / 2, y + 800);
+      if (i === 2) {
+        g.fillStyle = "#5c6b76"; g.font = "500 24px 'IBM Plex Sans', sans-serif";
+        g.fillText("Bu kod omborga to'liq kirish beradi.", x + w / 2, y + 836);
+        g.fillText("Ko'rinadigan joyga ilmang.", x + w / 2, y + 866);
+      }
+    }
+    return c;
+  }
+  async function posterSheet() {
+    const box = h("div", { class: "stack" }, h("p", { class: "hint", text: "Varaq tayyorlanmoqda…" }));
+    const close = openSheet("QR kodlar varag'i", "t-optom", box);
+    let canvas;
+    try { canvas = await qrPoster(); } catch { fill(box, h("p", { class: "err", text: "Varaqni chizib bo'lmadi — internetni tekshiring" })); return; }
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+    const url = URL.createObjectURL(blob), file = new File([blob], "qr-kodlar.png", { type: "image/png" });
+    const download = h("a", { class: "btn primary", href: url, download: "qr-kodlar.png", text: "Yuklab olish (rasm)" });
+    const share = navigator.canShare && navigator.canShare({ files: [file] }) ? h("button", { class: "btn", type: "button", text: "Yuborish (Telegram…)", onclick: async () => {
+      try { await navigator.share({ files: [file], title: "Do'kon hisobi — QR kodlar" }); } catch {}
+    } }) : null;
+    fill(box,
+      h("img", { src: url, alt: "Sotuv, Skaner va Ulash QR kodlari", style: "width:100%;height:auto;border-radius:8px;background:#fff" }),
+      h("div", { class: "row" }, download, share),
+      h("p", { class: "hint", text: "Sotuv va Skaner kodlarini ochiq joyga ilsa bo'ladi. ULASH kodi esa omboringiz kaliti: uni faqat xodimlarga ko'rsating yoki alohida qirqib, yashirin saqlang." }));
+  }
+
   function renderPhonesCount() {
     const n = D.devices.size, b = $("#phones-count");
     b.textContent = String(n); b.hidden = n < 2;
@@ -903,6 +954,7 @@ nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; t
         h("li", { text: "Brauzer menyusidan «Bosh ekranga qo'shish» ni tanlang." })),
       h("div", { class: "code", style: "font-size:12px;word-break:break-all", text: link }),
       h("div", { class: "row" }, share, copy),
+      h("button", { class: "btn", type: "button", onclick: () => { close(); posterSheet(); } }, icon("report"), "Barcha QR kodlar varag'i (chop etish uchun)"),
       h("p", { class: "hint", text: "iPhone'da bosh ekrandagi ilova «ulanmagan» desa: havolani nusxalab, ilovadagi «Ombor kodi yoki havola» maydoniga qo'ying." }),
       h("h2", { class: "sec", text: `Ulangan telefonlar (${D.devices.size})` }), listBox,
       h("h2", { class: "sec", text: "Bu telefon nomi" }), h("div", { class: "manual", style: "display:flex;gap:8px" }, nameIn, saveName),
