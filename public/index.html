@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Do'kon hisobi</title>
 <meta name="theme-color" content="#1d2a33">
 <link rel="manifest" href="sotuv.webmanifest">
@@ -37,6 +37,12 @@
 html, body { height: 100%; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; }
 body { overflow-x: hidden; touch-action: manipulation; }
+/* iPhone: yonga surilish va "egiluvchan" chetni o'chirish; ilova bloki chetdan chiqqan narsani qirqadi (sticky sarlavha ishlashi uchun clip) */
+html, body { overscroll-behavior-x: none; max-width: 100%; }
+.app { overflow-x: hidden; overflow-x: clip; width: 100%; }
+/* iPhone'da sana/oy maydonlari o'z kengligini olib, ekrandan chiqib ketadi */
+input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+input::-webkit-date-and-time-value { text-align: left; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); -webkit-tap-highlight-color: transparent; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
 button, input, select, textarea { font: inherit; color: inherit; }
