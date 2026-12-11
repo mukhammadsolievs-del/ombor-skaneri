@@ -1,0 +1,1677 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Do'kon hisobi</title>
+<meta name="theme-color" content="#1d2a33">
+<link rel="manifest" href="sotuv.webmanifest">
+<link rel="icon" type="image/png" href="icons/sotuv-192.png">
+<link rel="apple-touch-icon" href="icons/sotuv-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sotuv">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Do'kon hisobi: ombor skaneri bilan bir xil uslub. 4 bo'lim — Ombor, Optom, Nasiya, Firma — har biri o'z rangi va ikonkasi bilan. */
+:root {
+  --bg: #eef1f3; --surface: #ffffff; --ink: #17222a; --muted: #5c6b76; --line: #d5dce1;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --ok: #1d7a46; --ok-bg: #e3f3e9; --new: #b85a00; --new-bg: #fdeedd;
+  --danger: #b3261e; --sold-bg: #e1edf6; --firm: #6a4c9c; --firm-bg: #efe8f8; --price: #0e7c86; --price-bg: #def2f3; --head: #1d2a33; --head-ink: #f2f5f7;
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
+  --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
+  --danger: #ff8a80; --sold-bg: #142838; --firm: #b59ce6; --firm-bg: #261f38; --price: #5cc8d1; --price-bg: #112d30; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11181d; --surface: #1a242b; --ink: #e6ecf0; --muted: #93a3ae; --line: #2c3a44;
+  --accent: #5fa8dc; --accent-ink: #0b1620; --ok: #5cc98a; --ok-bg: #16301f; --new: #f0a050; --new-bg: #352414;
+  --danger: #ff8a80; --sold-bg: #142838; --firm: #b59ce6; --firm-bg: #261f38; --price: #5cc8d1; --price-bg: #112d30; --head: #0b1116; --head-ink: #e6ecf0; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); -webkit-tap-highlight-color: transparent; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--head); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { max-width: 560px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--head); color: var(--head-ink);
+  padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header.top h1 { margin: 0; font: 800 20px/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; }
+.sync { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #8a99a3; }
+.dot.on { background: #5cc98a; } .dot.warn { background: #f0a050; }
+
+main { flex: 1; padding-block: 16px 100px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.view { display: flex; flex-direction: column; gap: 14px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+
+/* section colours */
+.t-ombor { --t: var(--accent); --t-bg: var(--sold-bg); }
+.t-optom { --t: var(--ok); --t-bg: var(--ok-bg); }
+.t-nasiya { --t: var(--new); --t-bg: var(--new-bg); }
+.t-firma { --t: var(--firm); --t-bg: var(--firm-bg); }
+.t-narx { --t: var(--price); --t-bg: var(--price-bg); }
+
+/* home tiles */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles.three .tile { min-height: 0; padding: 14px 8px 12px; align-items: center; text-align: center; gap: 6px; }
+.tiles.three .tile b { font-size: 17px; }
+.tiles.three .tile .m { font-size: 13px; }
+.tiles.three .ic { width: 56px; height: 56px; border-radius: 16px; }
+.tiles.three .ic svg { width: 32px; height: 32px; }
+.t-dona { --t: var(--accent); --t-bg: var(--sold-bg); }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); border-top: 4px solid var(--t); background: var(--surface); text-align: left; min-height: 150px; min-width: 0; }
+.ic { width: 50px; height: 50px; border-radius: 13px; display: grid; place-items: center; background: var(--t-bg); color: var(--t); flex: none; }
+.ic svg { width: 28px; height: 28px; }
+.tile b { font: 800 19px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; margin-top: 2px; }
+.tile .m { font: 700 16px/1.2 var(--f-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile small { color: var(--muted); font-size: 12px; line-height: 1.25; }
+
+.vhead { display: flex; align-items: center; gap: 12px; }
+.vhead .ic { width: 44px; height: 44px; border-radius: 12px; }
+.vhead .ic svg { width: 26px; height: 26px; }
+.vhead h2 { margin: 0; font: 800 22px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.vhead p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row > * { flex: 1 1 140px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 12px 14px; border-radius: var(--r); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-decoration: none; text-align: center; }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn.primary { background: var(--t, var(--accent)); color: #fff; border-color: transparent; }
+:root[data-theme="dark"] .btn.primary { color: #0b1620; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0b1620; } }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn.small { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.btn.ghost { border-color: transparent; background: transparent; padding-inline: 4px; justify-content: flex-start; color: var(--muted); }
+input[type=text], input[type=number], input[type=search], input[type=tel], input[type=date], select, textarea {
+  width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 11px 12px; min-height: 46px; }
+textarea { min-height: 64px; resize: vertical; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+.err { color: var(--danger); font-size: 14px; font-weight: 600; margin: 0; }
+.err:empty { display: none; }
+
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > label, .field > span.l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stats.two { grid-template-columns: 1fr 1fr; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; min-width: 0; }
+.stat b { display: block; font: 800 19px/1.15 var(--f-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat span { font-size: 12px; color: var(--muted); }
+.stat.hl { border-color: var(--t); background: var(--t-bg); }
+.stat.hl b { color: var(--t); }
+
+.list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; width: 100%; }
+.item:last-child { border-bottom: 0; }
+.item .n { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.item .c { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
+.item .q { grid-row: 1 / span 2; grid-column: 2; align-self: center; text-align: right; font-variant-numeric: tabular-nums; }
+.item .q b { font: 800 17px/1.1 var(--f-display); display: block; }
+.item .q span { font-size: 12px; color: var(--muted); }
+.day { padding: 8px 14px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--muted); display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: .05em; }
+.pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; background: var(--t-bg); color: var(--t); margin-right: 6px; vertical-align: 1px; }
+.debt { color: var(--new); } .plus { color: var(--ok); } .minus { color: var(--danger); } .zero { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 24px 16px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); }
+h2.sec { margin: 4px 0 0; font: 800 14px/1.2 var(--f-display); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.seg button { border: 0; background: transparent; border-radius: 7px; min-height: 40px; font-weight: 700; color: var(--muted); }
+.seg button[aria-checked=true] { background: var(--t, var(--accent)); color: #fff; }
+
+/* narxlar */
+.prow { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-bottom: 1px solid var(--line); transition: background-color .4s; }
+.prow:last-child { border-bottom: 0; }
+.prow .ptop { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.prow .ptop b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.prow .ptop span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.prow .pin { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.prow .pin label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; min-width: 0; }
+.prow .pin input { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 46px; color: var(--ink); text-transform: none; letter-spacing: normal; }
+.prow .pin input.sell { border: 2px solid var(--t); }
+.prow .pfoot { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.prow .pfoot .ok { color: var(--ok); font-weight: 700; }
+.prow.saved { background: var(--t-bg); }
+.prow .loss { color: var(--danger); font-weight: 700; }
+
+/* party detail */
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--t); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.card .nm { font: 700 20px/1.25 var(--f-body); overflow-wrap: anywhere; margin: 0; }
+.big { font: 800 30px/1.1 var(--f-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* forms in sheet */
+.lines { display: flex; flex-direction: column; gap: 10px; }
+.line { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.line .top { display: flex; gap: 8px; align-items: flex-end; }
+.line .top .field { flex: 1; }
+.line .x { width: 46px; height: 46px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--danger); font-size: 20px; }
+.line .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.line .foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.line .foot .warn { color: var(--danger); font-weight: 600; }
+.line .field > label { font-size: 11px; }
+.totals { background: var(--surface); border: 2px solid var(--t); border-radius: var(--r); padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; }
+.totals span { color: var(--muted); font-size: 14px; }
+.totals b { text-align: right; font-variant-numeric: tabular-nums; font-size: 16px; }
+.totals b.big { font-size: 24px; }
+.quick { display: flex; gap: 8px; flex-wrap: wrap; }
+.quick button { flex: 1 1 auto; min-height: 36px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; padding: 4px 12px; }
+table.items { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+table.items th, table.items td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.items th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+table.items td.r, table.items th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+
+/* tabs */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
+nav.tabs a.navlink { text-decoration: none; }
+nav.tabs .navlink, nav.tabs button { border: 0; background: transparent; padding: 8px 2px 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); position: relative; }
+nav.tabs button svg, nav.tabs .navlink svg { width: 25px; height: 25px; }
+nav.tabs button[aria-selected=true] { color: var(--t, var(--accent)); }
+nav.tabs button[aria-selected=true]::before { content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--t, var(--accent)); }
+
+/* sheet */
+.sheet-wrap { position: fixed; inset: 0; z-index: 20; background: rgba(5, 10, 14, .55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 94%; overflow: auto; border-radius: 16px 16px 0 0; border-top: 4px solid var(--t, var(--accent));
+  padding-block: 14px calc(18px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 12px; }
+.shead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.shead h3 { margin: 0; font: 800 18px/1.2 var(--f-display); text-transform: uppercase; }
+.shead .x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 20px; line-height: 1; flex: none; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--head); color: var(--head-ink);
+  padding: 10px 16px; border-radius: 99px; font-size: 14px; max-width: calc(100% - 32px); }
+.joincard { background: var(--new-bg); border: 2px solid var(--new); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.joincard b { color: var(--new); font: 800 16px/1.2 var(--f-display); text-transform: uppercase; }
+.joincard form { display: flex; gap: 8px; } .joincard input { flex: 1; }
+/* kurs va kassa */
+.money { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
+.mcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mcard small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.mcard b { font: 800 18px/1.15 var(--f-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mcard span { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.mcard.warn { border-color: var(--new); background: var(--new-bg); }
+.banner { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: 2px solid var(--danger); background: transparent; color: var(--danger); border-radius: var(--r); padding: 10px 12px; font-weight: 600; font-size: 14px; }
+.banner svg { width: 22px; height: 22px; flex: none; }
+.usd { color: var(--muted); font-size: 12px; font-weight: 500; }
+.demo { background: var(--new); color: #fff; text-align: center; font-size: 12px; font-weight: 700; padding: 4px; letter-spacing: .05em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="demo" id="demo-bar" hidden>Sinov rejimi — ma'lumotlar saqlanmaydi</div>
+  <header class="top">
+    <h1>Do'kon hisobi</h1>
+    <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text">Yuklanmoqda…</span></div>
+  </header>
+
+  <main>
+    <div class="joincard" id="join" hidden>
+      <b>Telefon omborga ulanmagan</b>
+      <p class="hint">Boshqa telefondagi «Telefon ulash» havolasini (Skaner ilovasi → Ombor) shu telefonda oching yoki ombor kodini kiriting.</p>
+      <form id="join-form"><input type="text" id="join-code" placeholder="Ombor kodi yoki havola" autocomplete="off" aria-label="Ombor kodi yoki havola"><button class="btn" type="submit">Ulanish</button></form>
+    </div>
+
+    <!-- SOTUV (asosiy sahifa) -->
+    <section class="view" id="v-home">
+      <div class="money" id="money"></div>
+      <div id="price-warn"></div>
+      <div class="tiles three" id="tiles"></div>
+      <div class="row">
+        <button class="btn primary t-ombor" type="button" id="btn-report" data-icon-btn="report">Hisobot (kun / oy)</button>
+        <button class="btn" type="button" id="btn-daily" data-icon-btn="cash">Summa kiritish</button>
+      </div>
+      <h2 class="sec">Bugun</h2>
+      <div class="stats" id="today-stats"></div>
+      <h2 class="sec">Sotuvlar tarixi</h2>
+      <div id="sales-list"></div>
+      <h2 class="sec">Kunlar bo'yicha savdo</h2>
+      <div id="days"></div>
+      <h2 class="sec">Shu oy</h2>
+      <div class="stats" id="month-stats"></div>
+    </section>
+
+    <!-- NARX -->
+    <section class="view t-narx" id="v-narx" hidden>
+      <div class="vhead"><div class="ic" data-icon="tag"></div><div><h2>Narxlar</h2><p>Yangi narxni yozing — o'zi saqlanadi</p></div></div>
+      <input type="search" id="narx-search" placeholder="Tovar nomi yoki kodi" aria-label="Narxi o'zgaradigan tovarni qidirish">
+      <div class="seg" role="radiogroup" aria-label="Narxlar filtri" id="narx-filter"></div>
+      <div id="narx-migrate"></div>
+      <button class="btn" type="button" id="btn-bulk" data-icon-btn="percent">Ko'p tovar narxini birdan o'zgartirish</button>
+      <p class="hint">Narxni yozib <b>Enter</b> bosing — saqlanadi va keyingi tovarga o'tadi.</p>
+      <div id="narx-list"></div>
+    </section>
+
+    <!-- OMBOR -->
+    <section class="view t-ombor" id="v-ombor" hidden>
+      <div class="vhead"><div class="ic" data-icon="ombor"></div><div><h2>Ombor</h2><p>Tovarlar qoldig'i va narxlari</p></div></div>
+      <div class="stats" id="ombor-stats"></div>
+      <button class="btn primary" type="button" id="btn-new-product" data-icon-btn="plus">Yangi tovar</button>
+      <input type="search" id="ombor-search" placeholder="Nomi yoki kodi bo'yicha qidirish" aria-label="Tovar qidirish">
+      <div id="ombor-list"></div>
+    </section>
+
+    <!-- NASIYA -->
+    <section class="view t-nasiya" id="v-nasiya" hidden>
+      <div id="nasiya-main" class="view">
+        <div class="vhead"><div class="ic" data-icon="nasiya"></div><div><h2>Nasiya</h2><p>Mijozlar qarzi va yig'ilgan pullar</p></div></div>
+        <div class="stats" id="nasiya-stats"></div>
+        <div class="row">
+          <button class="btn primary" type="button" id="btn-collect" data-icon-btn="cash">Pul yig'ish</button>
+          <button class="btn" type="button" id="btn-new-customer" data-icon-btn="plus">Mijoz</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Mijozlar" id="nasiya-filter">
+          <button type="button" role="radio" data-f="debt" aria-checked="true">Qarzdorlar</button>
+          <button type="button" role="radio" data-f="all" aria-checked="false">Barcha mijozlar</button>
+        </div>
+        <input type="search" id="nasiya-search" placeholder="Mijoz ismi yoki telefoni" aria-label="Mijoz qidirish">
+        <div id="nasiya-list"></div>
+      </div>
+      <div id="nasiya-detail" class="view" hidden></div>
+    </section>
+
+    <!-- FIRMA -->
+    <section class="view t-firma" id="v-firma" hidden>
+      <div id="firma-main" class="view">
+        <div class="vhead"><div class="ic" data-icon="firma"></div><div><h2>Firma</h2><p>Yetkazib beruvchilar: kelgan yuk va topshirilgan pul</p></div></div>
+        <div class="stats" id="firma-stats"></div>
+        <div class="row">
+          <button class="btn primary" type="button" id="btn-kirim" data-icon-btn="truck">Yuk keldi</button>
+          <button class="btn" type="button" id="btn-pay" data-icon-btn="cash">Pul topshirish</button>
+        </div>
+        <button class="btn" type="button" id="btn-new-firm" data-icon-btn="plus">Yangi firma</button>
+        <h2 class="sec">Firmalar</h2>
+        <div id="firma-list"></div>
+        <h2 class="sec">Oxirgi yuk va to'lovlar</h2>
+        <div id="firma-ops"></div>
+      </div>
+      <div id="firma-detail" class="view" hidden></div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Bo'limlar">
+    <div class="in">
+      <button role="tab" data-tab="home" class="t-optom" aria-selected="true"><i data-icon="sale"></i>Sotuv</button>
+      <button role="tab" data-tab="narx" class="t-narx" aria-selected="false"><i data-icon="tag"></i>Narx</button>
+      <button role="tab" data-tab="ombor" class="t-ombor" aria-selected="false"><i data-icon="ombor"></i>Ombor</button>
+      <button role="tab" data-tab="nasiya" class="t-nasiya" aria-selected="false"><i data-icon="nasiya"></i>Nasiya</button>
+      <button role="tab" data-tab="firma" class="t-firma" aria-selected="false"><i data-icon="firma"></i>Firma</button>    </div>
+  </nav>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const LS_OMBOR = "ombor.id.v1"; // skaner bilan umumiy — bir marta ulangan telefon ikkalasida ham ishlaydi
+  const OMBOR_RE = /^[A-Za-z0-9]{20,40}$/;
+  const DEMO = /[?&]demo\b/.test(location.search);
+  const UNITS = ["dona", "kg", "litr", "metr", "quti", "pachka"];
+
+  // ---------- icons ----------
+  const ICONS = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+    ombor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9l9-5 9 5v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M7 20v-7h10v7M7 16.5h10"/></svg>',
+    optom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 5.5h11v10h-11zM13.5 9h4l3 3.5v3h-7"/><circle cx="6.5" cy="17.5" r="2" fill="var(--surface)"/><circle cx="16.5" cy="17.5" r="2" fill="var(--surface)"/></svg>',
+    nasiya: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7.5h4M4 12h4M4 16.5h4"/><path d="M11 8h5M11 12h5M11 16h3"/></svg>',
+    firma: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 20.5V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14.5 9h4a1 1 0 0 1 1 1v10.5M2.5 20.5h19"/><path d="M8 7.5h3M8 11h3M8 14.5h3M17 13h0M17 16.5h0"/></svg>',
+    sale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.6"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>',
+    dona: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.6"/></svg>',
+    percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
+    truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M2.5 5.5h11v10h-11zM13.5 9h4l3 3.5v3h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>',
+    scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 9v6M10.5 9v6M14 9v6M17 9v6"/></svg>',
+    report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 17v-3M12 17v-6M15 17v-4"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v4.5M12 17.5v.5"/></svg>',
+  };
+  function svg(markup) { const t = document.createElement("template"); t.innerHTML = markup; return t.content.firstChild; }
+  // <i data-icon> — o'rniga ikonka; <div class="ic" data-icon> — ichiga ikonka
+  document.querySelectorAll("[data-icon]").forEach((el) => { const s = svg(ICONS[el.dataset.icon]); if (el.tagName === "I") el.replaceWith(s); else el.append(s); });
+  document.querySelectorAll("[data-icon-btn]").forEach((el) => el.prepend(svg(ICONS[el.dataset.iconBtn])));
+
+  // ---------- helpers ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k === "value") el.value = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+    return el;
+  }
+  const icon = (name) => svg(ICONS[name]);
+  function cyrb53(str, seed = 0) {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  const idFor = (code) => "p-" + cyrb53(code).toString(36) + "-" + code.length; // skaner bilan bir xil hujjat ID
+  const rid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const N = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const num = (n) => (Math.round(N(n) * 100) / 100).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+  const som = (n) => num(Math.round(N(n))) + " so'm";
+  const r2 = (n) => Math.round(N(n) * 100) / 100;
+  const usd = (n) => { const v = r2(n); return (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: Math.abs(v) % 1 ? 2 : 0, maximumFractionDigits: 2 }).replace(/,/g, " "); };
+  const money = (v, cur) => (cur === "USD" ? usd(v) : som(v));
+  const pad = (x) => String(x).padStart(2, "0");
+  const dstr = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const dshow = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  const tshow = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const dayStart = (ts = Date.now()) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const monthStart = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function atFromDate(v) { if (!v || v === dstr(Date.now())) return Date.now(); const t = new Date(v + "T12:00").getTime(); return isFinite(t) ? t : Date.now(); }
+  function lsGet(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  let toastTimer;
+  function toast(msg) {
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+    const t = h("div", { class: "toast", role: "status", text: msg });
+    document.body.append(t);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2800);
+  }
+  const lc = (s) => String(s || "").trim().toLowerCase();
+
+  // ---------- data ----------
+  const COLLS = ["products", "firms", "customers", "ops", "kurs"];
+  const D = { products: new Map(), firms: new Map(), customers: new Map(), ops: new Map(), kurs: new Map() };
+
+  // ---------- dollar kursi ----------
+  // kurs/{YYYY-MM-DD} = { date, rate, source: "cbu" | "qo'lda", at }. Har bir amal o'z kursini saqlaydi (o.rate);
+  // eski amallarda kurs bo'lmasa — o'sha kungi (yoki undan oldingi eng yaqin) kurs olinadi.
+  const FALLBACK_RATE = 12500, MIN_MARGIN = 5; // ustama 5% dan kam bo'lsa ogohlantiramiz
+  let ratesMemo = null;
+  function rateList() { return ratesMemo || (ratesMemo = [...D.kurs.values()].filter((k) => N(k.rate) > 0 && k.date).sort((a, b) => (a.date < b.date ? -1 : 1))); }
+  function rateAt(ts) {
+    const d = dstr(ts), list = rateList();
+    if (!list.length) return FALLBACK_RATE;
+    let best = list[0];
+    for (const k of list) { if (k.date <= d) best = k; else break; }
+    return N(best.rate);
+  }
+  const curRate = () => rateAt(Date.now());
+  const opRate = (o) => N(o.rate) || rateAt(o.at);
+  const hasRateToday = () => D.kurs.has(dstr(Date.now()));
+  // tovar tannarxi dollarda (eski tovarlarda faqat so'mdagi "cost" bo'lsa — kurs bo'yicha)
+  const costUsdOf = (p, rate = curRate()) => (N(p.costUsd) > 0 ? N(p.costUsd) : N(p.cost) > 0 ? N(p.cost) / rate : 0);
+  const itemCostUsd = (it, rate) => (N(it.costUsd) > 0 ? N(it.costUsd) : N(it.cost) / rate);
+  // firma amallari dollarda
+  function kirimUsd(o) { if (o.cur === "USD") return { total: N(o.totalUsd), paid: N(o.paidUsd) }; const r = opRate(o); return { total: N(o.total) / r, paid: N(o.paid) / r }; }
+  const firmAmountUsd = (o) => (o.amountUsd != null ? N(o.amountUsd) : N(o.amount) / opRate(o));
+  // kassa harakati: { som, usd } (+ kirdi, − chiqdi)
+  function cashFlow(o) {
+    const f = { som: 0, usd: 0 }, add = (cur, v) => { if (cur === "USD") f.usd += v; else f.som += v; };
+    switch (o.type) {
+      case "chakana": f.som += N(o.total); break;
+      case "kunlik": f.som += N(o.amount); break;
+      case "sotuv": f.som += N(o.paid); break;
+      case "yigim": add(o.payCur, o.payCur === "USD" ? N(o.payAmount) : N(o.amount)); break;
+      case "kirim": if (o.cur === "USD") add(o.payCur, -N(o.payAmount)); else f.som -= N(o.paid); break;
+      case "tolov": if (o.payCur) add(o.payCur, -N(o.payAmount)); else f.som -= N(o.amount); break;
+      case "almash": add(o.fromCur, -N(o.fromAmount)); add(o.toCur, N(o.toAmount)); break;
+      case "kassa": add(o.cur, N(o.amount)); break;
+    }
+    return f;
+  }
+  function cashBalance() { const b = { som: 0, usd: 0 }; for (const o of D.ops.values()) { const f = cashFlow(o); b.som += f.som; b.usd += f.usd; } return b; }
+  let mode = "none", remote = null;
+
+  // ---------- umumiy baza: /api (Netlify funksiyasi) → Neon PostgreSQL. Har 5 soniyada yangilanishlar olinadi. ----------
+  function remoteDb(oid, colls, onDocs, onStatus) {
+    let since = 0, seq = 0, timer = null, running = false, again = false, queue = Promise.resolve();
+    async function call(path, opts = {}) {
+      const r = await fetch("/api/" + path, { ...opts, cache: "no-store", headers: { "x-ombor": oid, "content-type": "application/json" } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; throw e; }
+      return j;
+    }
+    async function tick() {
+      if (running) { again = true; return; }
+      running = true; clearTimeout(timer);
+      const mySeq = seq;
+      try {
+        const r = await call(`sync?since=${since}&colls=${colls.join(",")}`);
+        // yozuv yuborilayotgan paytda kelgan javob eskirgan bo'lishi mumkin — tashlab yuboramiz
+        if (mySeq === seq) { onDocs(r.docs || [], since === 0); since = Math.max(1, Number(r.now) - 10000); onStatus("cloud"); }
+        else again = true;
+      } catch (e) { onStatus("error", e); }
+      running = false;
+      if (again) { again = false; timer = setTimeout(tick, 150); }
+      else timer = setTimeout(tick, document.hidden ? 30000 : 5000);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+    tick();
+    return {
+      write(changes) {
+        seq++;
+        const p = queue.then(() => call("write", { method: "POST", body: JSON.stringify({ changes }) }));
+        queue = p.catch(() => {});
+        p.then(() => { seq++; tick(); }, () => { seq++; since = 0; tick(); }); // xato bo'lsa — hammasini qaytadan yuklaymiz
+        return p;
+      },
+    };
+  }
+
+  function omborId() {
+    const m = location.hash.match(/^#o-([A-Za-z0-9]{20,40})$/);
+    if (m) { lsSet(LS_OMBOR, m[1]); try { history.replaceState(null, "", location.pathname + location.search); } catch {} return m[1]; }
+    const v = lsGet(LS_OMBOR, "");
+    return OMBOR_RE.test(v) ? v : "";
+  }
+  function setSync(s) {
+    const dot = $("#sync-dot"), txt = $("#sync-text");
+    dot.className = "dot";
+    const map = { loading: ["Yuklanmoqda…", "warn"], slow: ["Aloqa sekin", "warn"], error: ["Aloqa yo'q", "warn"], nojoin: ["Omborga ulanmagan", "warn"], demo: ["Sinov", "warn"], cloud: ["Umumiy ombor", "on"] };
+    const [t, c] = map[s] || map.loading; txt.textContent = t; dot.classList.add(c);
+  }
+
+  async function init() {
+    if (DEMO) { mode = "demo"; $("#demo-bar").hidden = false; setSync("demo"); seedDemo(); renderAll(); loaded = true; setTimeout(checkReport, 800); return; }
+    const oid = omborId();
+    if (!oid) { setSync("nojoin"); $("#join").hidden = false; renderAll(); return; }
+    setSync("loading"); renderAll();
+    mode = "remote";
+    const timer = setTimeout(() => setSync("slow"), 10000);
+    let errShown = false;
+    remote = remoteDb(oid, COLLS, (docs, full) => {
+      if (full) for (const c of COLLS) D[c] = new Map();
+      for (const d of docs) {
+        if (!D[d.coll]) continue;
+        if (d.deleted) D[d.coll].delete(d.id);
+        else if (d.coll !== "products" || (d.data && d.data.code)) D[d.coll].set(d.id, d.data);
+      }
+      clearTimeout(timer); errShown = false; ratesMemo = null;
+      if (!loaded) { loaded = true; setTimeout(checkReport, 1500); setTimeout(autoRate, 800); }
+      scheduleRender();
+    }, (s, e) => {
+      setSync(s);
+      if (s === "error" && !errShown) { errShown = true; toast("Ombor bilan aloqa yo'q" + (e && e.status >= 500 ? ": " + e.message : " — internetni tekshiring")); }
+    });
+  }
+  let renderQueued = false;
+  function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderAll(); }); }
+
+  // changes: [{coll, id, set, merge?, inc?: {field: n}} | {coll, id, del: true}]
+  function write(changes) {
+    if (mode !== "demo" && mode !== "remote") { toast("Avval telefonni omborga ulang"); return Promise.reject(new Error("nojoin")); }
+    // ekranda darhol ko'rsatamiz, keyin serverga yuboramiz
+    for (const c of changes) {
+      const m = D[c.coll];
+      if (c.del) { m.delete(c.id); continue; }
+      const old = m.get(c.id) || {};
+      const d = c.merge ? { ...old, ...c.set } : { ...c.set };
+      if (c.inc) for (const k in c.inc) d[k] = N(old[k]) + c.inc[k];
+      m.set(c.id, d);
+    }
+    ratesMemo = null;
+    scheduleRender();
+    if (mode === "demo") return Promise.resolve();
+    return remote.write(changes).catch((e) => { toast("Saqlab bo'lmadi" + (e && e.message ? ": " + e.message : "") + ". Qayta kiriting."); throw e; });
+  }
+  const save = (changes) => { write(changes).catch(() => {}); };
+
+  // ---------- calculations ----------
+  const TYPES = {
+    kirim: { label: "Yuk keldi", t: "t-firma", party: "firm" },
+    tolov: { label: "Pul topshirildi", t: "t-firma", party: "firm" },
+    fqarz: { label: "Oldingi qarz", t: "t-firma", party: "firm" },
+    sotuv: { label: "Optom sotuv", t: "t-optom", party: "cust" },
+    yigim: { label: "Nasiya yig'ildi", t: "t-nasiya", party: "cust" },
+    mqarz: { label: "Oldingi nasiya", t: "t-nasiya", party: "cust" },
+    kunlik: { label: "Kunlik savdo", t: "t-optom", party: "none" },
+    chakana: { label: "Dona sotuv", t: "t-ombor", party: "none" }, // Dona shakli yoki skanerning "Sotuv" rejimi
+    almash: { label: "Valyuta almashtirish", t: "t-narx", party: "none" },
+    kassa: { label: "Kassa", t: "t-narx", party: "none" },
+  };
+  // amal summasi o'z valyutasida (ro'yxatlarda ko'rsatish uchun)
+  function opMoneyText(o) {
+    switch (o.type) {
+      case "kirim": return usd(kirimUsd(o).total);
+      case "fqarz": return usd(firmAmountUsd(o));
+      case "tolov": return o.payCur === "USD" ? usd(o.payAmount) : som(o.payCur ? o.payAmount : o.amount);
+      case "yigim": return o.payCur === "USD" ? usd(o.payAmount) : som(o.amount);
+      case "almash": return `${money(o.fromAmount, o.fromCur)} → ${money(o.toAmount, o.toCur)}`;
+      case "kassa": return (N(o.amount) > 0 ? "+" : "") + money(o.amount, o.cur);
+      default: return som(hasItems(o) ? o.total : o.amount);
+    }
+  }
+  const typeLabel = (o) => (o.type === "sotuv" && o.kind === "nasiya" ? "Nasiyaga sotuv" : TYPES[o.type].label);
+  const typeCls = (o) => (o.type === "sotuv" && o.kind === "nasiya" ? "t-nasiya" : TYPES[o.type].t);
+  const hasItems = (o) => o.type === "kirim" || o.type === "sotuv" || o.type === "chakana";
+  const opsSorted = () => [...D.ops.values()].filter((o) => TYPES[o.type]).sort((a, b) => N(b.at) - N(a.at) || N(b.createdAt) - N(a.createdAt));
+  const opValue = (o) => (hasItems(o) ? N(o.total) : N(o.amount));
+  function balances() {
+    const f = new Map(), c = new Map();
+    const add = (m, id, v) => { if (id) m.set(id, (m.get(id) || 0) + v); };
+    // firmalar bilan hisob — dollarda; mijozlar nasiyasi — so'mda
+    for (const o of D.ops.values()) {
+      if (o.type === "kirim") { const k = kirimUsd(o); add(f, o.firmId, k.total - k.paid); }
+      else if (o.type === "tolov") add(f, o.firmId, -firmAmountUsd(o));
+      else if (o.type === "fqarz") add(f, o.firmId, firmAmountUsd(o));
+      else if (o.type === "sotuv") add(c, o.customerId, N(o.total) - N(o.paid));
+      else if (o.type === "yigim") add(c, o.customerId, -N(o.amount));
+      else if (o.type === "mqarz") add(c, o.customerId, N(o.amount));
+    }
+    return { f, c };
+  }
+  function period(from, to = Infinity) {
+    // so'mdagi qiymatlar + dollardagi: salesUsd (savdo), profitUsd (foyda), kirimUsd (kelgan yuk), toFirmUsd (firmaga berilgan)
+    const s = { sales: 0, retail: 0, scan: 0, profit: 0, profitUsd: 0, salesUsd: 0, salesPaid: 0, newDebt: 0, collected: 0,
+      kirimUsd: 0, toFirmUsd: 0, count: 0, sold: new Map(), inSom: 0, outSom: 0, inUsd: 0, outUsd: 0 };
+    const addSold = (o) => { const r = opRate(o); for (const it of o.items || []) {
+      const cu = itemCostUsd(it, r);
+      s.profitUsd += N(it.qty) * (N(it.price) / r - cu);
+      s.profit += N(it.qty) * (N(it.price) - cu * r);
+      const k = it.code || it.name, x = s.sold.get(k) || { code: it.code, name: it.name, qty: 0, sum: 0 };
+      x.qty += N(it.qty); x.sum += N(it.qty) * N(it.price); s.sold.set(k, x);
+    } };
+    for (const o of D.ops.values()) {
+      if (N(o.at) < from || N(o.at) >= to) continue;
+      const f = cashFlow(o);
+      if (f.som > 0) s.inSom += f.som; else s.outSom -= f.som;
+      if (f.usd > 0) s.inUsd += f.usd; else s.outUsd -= f.usd;
+      if (o.type === "kunlik") { s.retail += N(o.amount); s.salesUsd += N(o.amount) / opRate(o); }
+      else if (o.type === "chakana") { s.scan += N(o.total); s.salesUsd += N(o.total) / opRate(o); addSold(o); }
+      if (o.type === "sotuv") {
+        s.count++; s.sales += N(o.total); s.salesPaid += N(o.paid); s.newDebt += N(o.total) - N(o.paid);
+        s.salesUsd += N(o.total) / opRate(o);
+        addSold(o);
+      } else if (o.type === "yigim") s.collected += N(o.amount);
+      else if (o.type === "kirim") { const k = kirimUsd(o); s.kirimUsd += k.total; s.toFirmUsd += k.paid; }
+      else if (o.type === "tolov") s.toFirmUsd += firmAmountUsd(o);
+    }
+    s.cashIn = s.inSom;
+    s.shop = s.retail + s.scan; // do'konda (chakana): skaner + qo'lda kiritilgan
+    s.allSales = s.sales + s.shop;
+    return s;
+  }
+  // kunlar bo'yicha: do'kon (skaner + qo'lda kiritilgan) + optom
+  function dailyTotals() {
+    const m = new Map();
+    for (const o of D.ops.values()) {
+      if (o.type !== "kunlik" && o.type !== "sotuv" && o.type !== "chakana") continue;
+      const k = dstr(o.at), d = m.get(k) || { day: k, at: dayStart(o.at), retail: 0, optom: 0 };
+      if (o.type === "sotuv") d.optom += N(o.total); else d.retail += opValue(o);
+      m.set(k, d);
+    }
+    return [...m.values()].sort((a, b) => b.at - a.at);
+  }
+  const partyName = (o) => {
+    if (o.type === "chakana") { const it = o.items || []; return it.length > 1 ? `${it[0].name} va yana ${it.length - 1} xil` : (it[0] && it[0].name) || "Do'kon"; }
+    if (o.type === "almash") return `Kurs ${num(o.rate)}`;
+    if (o.type === "kassa") return o.note || (N(o.amount) > 0 ? "Kassaga kiritildi" : "Kassadan olindi");
+    if (TYPES[o.type].party === "none") return "Do'kon kassasi";
+    if (TYPES[o.type].party === "firm") return (D.firms.get(o.firmId) || {}).name || "Noma'lum firma";
+    return o.customerId ? (D.customers.get(o.customerId) || {}).name || "Noma'lum mijoz" : "Naqd xaridor";
+  };
+  const productsSorted = () => [...D.products.values()].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "uz"));
+  function findProduct(v) {
+    const s = String(v || "").trim(); if (!s) return null;
+    for (const p of D.products.values()) if (p.code === s) return p;
+    const l = lc(s);
+    for (const p of D.products.values()) if (lc(p.name) === l) return p;
+    return null;
+  }
+
+  // ---------- generic UI pieces ----------
+  const stat = (label, value, hl) => h("div", { class: "stat" + (hl ? " hl" : "") }, h("b", { text: value }), h("span", { text: label }));
+  const fld = (label, input) => h("div", { class: "field" }, h("label", { text: label }), input);
+  const numIn = (v, ph) => h("input", { type: "number", min: "0", step: "any", inputmode: "decimal", placeholder: ph || "0", value: v == null || v === "" ? "" : String(v) });
+  const dateIn = (ts) => h("input", { type: "date", value: dstr(ts || Date.now()), max: dstr(Date.now()) });
+  function emptyBox(t) { return h("div", { class: "empty", text: t }); }
+
+  function openSheet(title, tcls, body) {
+    const wrap = h("div", { class: "sheet-wrap " + (tcls || "") });
+    function esc(e) { if (e.key === "Escape") close(); }
+    function close() { wrap.remove(); document.removeEventListener("keydown", esc); }
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("div", { class: "shead" }, h("h3", { text: title }), h("button", { class: "x", type: "button", "aria-label": "Yopish", onclick: close, text: "×" })),
+      body);
+    wrap.append(sheet); document.body.append(wrap); document.addEventListener("keydown", esc);
+    return close;
+  }
+
+  function opRow(o, opts = {}) {
+    const T = TYPES[o.type];
+    const items = (o.items || []);
+    const sub = [opts.noDate ? tshow(o.at) : dshow(o.at) + " " + tshow(o.at)];
+    if (items.length) sub.push(items.length === 1 ? `${items[0].name} × ${num(items[0].qty)}` : `${items.length} xil tovar`);
+    if (o.note) sub.push(o.note);
+    let extra = null;
+    if (o.type === "sotuv" && N(o.total) - N(o.paid) > 0) extra = h("span", { class: "debt", text: "nasiya " + num(N(o.total) - N(o.paid)) });
+    if (o.type === "kirim" && N(o.total) - N(o.paid) > 0) extra = h("span", { class: "debt", text: "qarzga " + num(N(o.total) - N(o.paid)) });
+    return h("button", { class: "item " + typeCls(o), type: "button", onclick: () => opSheet(o) },
+      h("span", { class: "n" }, h("span", { class: "pill", text: typeLabel(o) }), opts.noParty ? null : partyName(o)),
+      h("span", { class: "q" }, h("b", { text: opMoneyText(o) }), extra),
+      h("span", { class: "c", text: sub.join(" · ") }));
+  }
+  function opsList(list, opts = {}) {
+    if (!list.length) return emptyBox(opts.empty || "Hozircha hech narsa yo'q");
+    const kids = [];
+    let day = null, dayEl = null, daySum = 0;
+    const flush = () => { if (dayEl) dayEl.lastChild.textContent = opts.daySum ? num(daySum) + " so'm" : ""; };
+    for (const o of list) {
+      if (opts.byDay) {
+        const d = dstr(o.at);
+        if (d !== day) { flush(); day = d; daySum = 0; dayEl = h("div", { class: "day" }, h("span", { text: d === dstr(Date.now()) ? "Bugun" : dshow(o.at) }), h("span")); kids.push(dayEl); }
+        daySum += opValue(o);
+      }
+      kids.push(opRow(o, { ...opts, noDate: opts.byDay }));
+    }
+    flush();
+    return h("div", { class: "list" }, kids);
+  }
+
+  // ---------- render: home ----------
+  // ombor qiymati: tannarxda (dollar) va sotish narxida (so'm)
+  function stockValue() {
+    const r = curRate(); let q = 0, usdV = 0, sell = 0;
+    for (const p of D.products.values()) { const k = Math.max(0, N(p.qty)); q += N(p.qty); usdV += k * costUsdOf(p, r); sell += k * N(p.price); }
+    return { q, usd: usdV, cost: usdV * r, sell };
+  }
+  // kurs o'zgargach narxi tannarxdan past yoki ustamasi kam qolgan tovarlar
+  function priceIssues() {
+    const r = curRate(), loss = [], low = [];
+    for (const p of D.products.values()) {
+      const c = costUsdOf(p, r) * r, s = N(p.price);
+      if (!c || !s) continue;
+      if (s < c) loss.push(p); else if ((s - c) / c * 100 < MIN_MARGIN) low.push(p);
+    }
+    return { loss, low };
+  }
+  function renderMoney() {
+    const r = curRate(), today = D.kurs.get(dstr(Date.now())), cash = cashBalance(), last = rateList().slice(-2);
+    const diff = last.length === 2 && today ? N(last[1].rate) - N(last[0].rate) : 0;
+    $("#money").replaceChildren(
+      h("button", { class: "mcard" + (today ? "" : " warn"), type: "button", onclick: rateSheet },
+        h("small", { text: "Dollar kursi" }), h("b", { text: num(r) }),
+        h("span", { text: today ? (today.source === "cbu" ? "Markaziy bank" : "qo'lda") + (diff ? ` · ${diff > 0 ? "+" : ""}${num(diff)}` : "") : "Bugungi kurs olinmagan" })),
+      h("button", { class: "mcard", type: "button", onclick: kassaSheet },
+        h("small", { text: "Kassa" }), h("b", { text: som(cash.som) }), h("span", { text: usd(cash.usd) + " · bosing: almashtirish" })));
+    const pi = priceIssues(), n = pi.loss.length + pi.low.length;
+    $("#price-warn").replaceChildren(n ? h("button", { class: "banner", type: "button", onclick: () => { state.narxFilter = "issue"; switchTab("narx"); renderNarx(); } },
+      icon("warn"), h("span", { text: (pi.loss.length ? `${pi.loss.length} ta tovar zararga sotilyapti` : "") + (pi.loss.length && pi.low.length ? ", " : "") +
+        (pi.low.length ? `${pi.low.length} ta tovar ustamasi ${MIN_MARGIN}% dan kam` : "") + " — kurs bo'yicha narxlarni yangilang" })) : null);
+  }
+  function renderHome() {
+    renderMoney();
+    const today = period(dayStart()), month = period(monthStart());
+    // bugungi sotuvlar turi bo'yicha: dona (skaner + qo'lda), optom, nasiya
+    let optomToday = 0, nasiyaToday = 0;
+    for (const o of D.ops.values()) if (o.type === "sotuv" && N(o.at) >= dayStart()) { if (o.kind === "nasiya") nasiyaToday += N(o.total); else optomToday += N(o.total); }
+    const tile = (key, ic, name, sum, onclick) => h("button", { class: "tile t-" + key, type: "button", onclick },
+      h("div", { class: "ic" }, icon(ic)), h("b", { text: name }), h("span", { class: "m", text: num(sum) }), h("small", { text: "bugun, so'm" }));
+    $("#tiles").replaceChildren(
+      tile("dona", "dona", "Dona", today.shop, () => saleForm(null, "dona")),
+      tile("optom", "optom", "Optom", optomToday, () => saleForm(null, "optom")),
+      tile("nasiya", "nasiya", "Nasiya", nasiyaToday, () => saleForm(null, "nasiya")),
+    );
+    $("#today-stats").replaceChildren(stat("Jami savdo, so'm", num(today.allSales), true), stat("Savdo, dollarda", usd(today.salesUsd)), stat("Foyda, dollarda", usd(today.profitUsd)),
+      stat("Nasiyaga ketdi, so'm", num(today.newDebt)), stat("Nasiya yig'ildi, so'm", num(today.collected)), stat("Firmaga berildi", usd(today.toFirmUsd)));
+    $("#sales-list").replaceChildren(opsList(opsSorted().filter((o) => o.type === "sotuv" || o.type === "chakana" || o.type === "kunlik").slice(0, 60),
+      { byDay: true, daySum: true, empty: "Bugun hali sotuv yo'q. Yuqoridagi Dona, Optom yoki Nasiya tugmasini bosing." }));
+    $("#today-stats").classList.add("t-optom");
+    $("#month-stats").replaceChildren(stat("Savdo", usd(month.salesUsd), true), stat("Foyda", usd(month.profitUsd)), stat("Yuk keldi", usd(month.kirimUsd)));
+    const days = dailyTotals().slice(0, 31);
+    $("#days").replaceChildren(!days.length ? emptyBox("Hali savdo kiritilmagan. «Kunlik savdo summasini kiritish» tugmasini bosing.") :
+      h("div", { class: "list t-optom" }, days.map((d) => h("button", { class: "item", type: "button", onclick: () => daySheet(d) },
+        h("span", { class: "n", text: d.day === dstr(Date.now()) ? "Bugun, " + dshow(d.at) : dshow(d.at) }),
+        h("span", { class: "q" }, h("b", { text: num(d.retail + d.optom) }), h("span", { text: "so'm" })),
+        h("span", { class: "c", text: `Dona: ${num(d.retail)} · Optom va nasiya: ${num(d.optom)} · ≈ ${usd((d.retail + d.optom) / rateAt(d.at))}` })))));
+  }
+
+  // ---------- kurs ----------
+  async function fetchCbu() {
+    // avval o'z serverimiz orqali (keshlangan), bo'lmasa to'g'ridan-to'g'ri cbu.uz
+    const tries = mode === "remote" ? ["/api/kurs", "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/"] : ["https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/"];
+    for (const u of tries) {
+      try {
+        const r = await fetch(u, { cache: "no-store", headers: u.startsWith("/") ? { "x-ombor": omborId() } : {} });
+        if (!r.ok) continue;
+        const j = await r.json(), x = Array.isArray(j) ? j[0] : j;
+        const rate = N(String(x.rate ?? x.Rate).replace(",", "."));
+        if (rate > 0) return rate;
+      } catch {}
+    }
+    return 0;
+  }
+  function saveRate(rate, source) {
+    const date = dstr(Date.now());
+    save([{ coll: "kurs", id: date, set: { date, rate: r2(rate), source, at: Date.now() } }]);
+  }
+  // har kuni birinchi ochilganda Markaziy bank kursini olib saqlaymiz (qo'lda kiritilgan bo'lsa tegmaymiz)
+  async function autoRate() {
+    if (hasRateToday() || (mode !== "remote" && mode !== "demo")) return;
+    const rate = await fetchCbu();
+    if (rate && !hasRateToday()) { saveRate(rate, "cbu"); toast(`Bugungi kurs: 1 $ = ${num(rate)} so'm (Markaziy bank)`); }
+  }
+  function rateSheet() {
+    const t = D.kurs.get(dstr(Date.now()));
+    const inp = numIn(t ? t.rate : "", "masalan 12850"), err = h("p", { class: "err" });
+    const cbuBtn = h("button", { class: "btn", type: "button", onclick: async () => {
+      cbuBtn.disabled = true; cbuBtn.textContent = "Olinmoqda…";
+      const r = await fetchCbu(); cbuBtn.disabled = false; cbuBtn.textContent = "Markaziy bank kursini olish";
+      if (r) { inp.value = String(r2(r)); src = "cbu"; } else err.textContent = "Markaziy bank kursini olib bo'lmadi — internetni tekshiring yoki qo'lda yozing";
+    } }, "Markaziy bank kursini olish");
+    let src = t ? t.source : "qo'lda";
+    inp.addEventListener("input", () => { src = "qo'lda"; });
+    const hist = rateList().slice(-10).reverse();
+    const form = h("form", { class: "stack" },
+      fld("Bugun 1 $ necha so'm", inp), cbuBtn,
+      h("p", { class: "hint", text: "Kurs har kuni Markaziy bankdan o'zi olinadi. Bu yerda o'zgartirsangiz, bugungi barcha yangi amallar shu kurs bilan yoziladi. Oldingi kunlarning hisobi o'zgarmaydi." }),
+      err, h("button", { class: "btn primary", type: "submit", text: "Saqlash" }),
+      hist.length ? h("h2", { class: "sec", text: "Oxirgi kurslar" }) : null,
+      hist.length ? h("table", { class: "items" }, h("tbody", {}, hist.map((k) => h("tr", {}, h("td", { text: dshow(new Date(k.date + "T12:00").getTime()) }), h("td", { class: "r", text: num(k.rate) }), h("td", { class: "r", text: k.source === "cbu" ? "Markaziy bank" : "qo'lda" }))))) : null);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = N(inp.value); if (v < 100) { err.textContent = "Kursni to'g'ri kiriting (masalan 12850)"; return; }
+      saveRate(v, src); close(); toast(`Kurs saqlandi: 1 $ = ${num(v)} so'm`);
+    });
+    const close = openSheet("Dollar kursi", "t-narx", form);
+  }
+
+  // ---------- kassa: so'm va dollar alohida ----------
+  function kassaSheet() {
+    const b = cashBalance(), t = period(dayStart());
+    const moves = opsSorted().filter((o) => { const f = cashFlow(o); return f.som || f.usd; }).slice(0, 40);
+    const close = openSheet("Kassa", "t-narx", h("div", { class: "stack" },
+      h("div", { class: "stats two t-narx" }, stat("So'm", num(b.som), true), stat("Dollar", usd(b.usd), true)),
+      h("p", { class: "hint", text: `Bugun: so'm +${num(t.inSom)} / −${num(t.outSom)} · dollar +${usd(t.inUsd)} / −${usd(t.outUsd)}` }),
+      h("button", { class: "btn primary", type: "button", onclick: () => { close(); exchangeForm(); } }, icon("swap"), "Valyuta almashtirish (so'm ↔ $)"),
+      h("button", { class: "btn", type: "button", onclick: () => { close(); kassaForm(); } }, icon("cash"), "Kassaga kiritish / kassadan olish"),
+      h("h2", { class: "sec", text: "Kassa harakati" }),
+      h("div", { onclick: () => close() }, opsList(moves, { byDay: true, empty: "Hali pul harakati yo'q" }))));
+  }
+  function exchangeForm() {
+    const err = h("p", { class: "err" });
+    let dir = "som2usd"; // so'm berib dollar olish
+    const seg = h("div", { class: "seg", role: "radiogroup" });
+    const fromIn = numIn(""), rateIn = numIn(String(curRate())), toIn = numIn("");
+    const fromL = h("label"), toL = h("label");
+    const calc = () => { const a = N(fromIn.value), r = N(rateIn.value); if (a && r) toIn.value = String(dir === "som2usd" ? r2(a / r) : Math.round(a * r)); };
+    const setDir = (d) => { dir = d; fromL.textContent = d === "som2usd" ? "Beriladigan so'm" : "Beriladigan dollar"; toL.textContent = d === "som2usd" ? "Olinadigan dollar" : "Olinadigan so'm";
+      seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.d === d))); calc(); };
+    seg.append(h("button", { type: "button", role: "radio", "data-d": "som2usd", text: "So'm → Dollar", onclick: () => setDir("som2usd") }),
+      h("button", { type: "button", role: "radio", "data-d": "usd2som", text: "Dollar → So'm", onclick: () => setDir("usd2som") }));
+    fromIn.addEventListener("input", calc); rateIn.addEventListener("input", calc);
+    const form = h("form", { class: "stack" }, seg, h("div", { class: "field" }, fromL, fromIn), fld("Almashtirish kursi", rateIn), h("div", { class: "field" }, toL, toIn),
+      err, h("button", { class: "btn primary", type: "submit" }, icon("swap"), "Saqlash"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const a = N(fromIn.value), got = N(toIn.value), r = N(rateIn.value);
+      if (!(a > 0) || !(got > 0) || !(r > 0)) { err.textContent = "Summalarni kiriting"; return; }
+      const now = Date.now(), id = rid("o-"), s2u = dir === "som2usd";
+      save([{ coll: "ops", id, set: { id, type: "almash", fromCur: s2u ? "UZS" : "USD", fromAmount: s2u ? Math.round(a) : r2(a), toCur: s2u ? "USD" : "UZS", toAmount: s2u ? r2(got) : Math.round(got), rate: r, at: now, createdAt: now } }]);
+      close(); toast("Almashtirish saqlandi");
+    });
+    setDir("som2usd");
+    const close = openSheet("Valyuta almashtirish", "t-narx", form);
+  }
+  function kassaForm() {
+    const err = h("p", { class: "err" });
+    const dirSel = h("select", {}, h("option", { value: "in", text: "Kassaga kiritish (+)" }), h("option", { value: "out", text: "Kassadan olish (−)" }));
+    const curSel = h("select", {}, h("option", { value: "UZS", text: "So'm" }), h("option", { value: "USD", text: "Dollar" }));
+    const amount = numIn(""), note = h("input", { type: "text", placeholder: "Masalan: boshlang'ich qoldiq, ijara, oylik…" });
+    const form = h("form", { class: "stack" }, h("div", { class: "grid2" }, fld("Amal", dirSel), fld("Valyuta", curSel)), fld("Summa", amount), fld("Izoh", note), err,
+      h("button", { class: "btn primary", type: "submit", text: "Saqlash" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const a = N(amount.value); if (!(a > 0)) { err.textContent = "Summani kiriting"; return; }
+      const now = Date.now(), id = rid("o-"), v = curSel.value === "USD" ? r2(a) : Math.round(a);
+      save([{ coll: "ops", id, set: { id, type: "kassa", cur: curSel.value, amount: dirSel.value === "out" ? -v : v, note: note.value.trim(), rate: curRate(), at: now, createdAt: now } }]);
+      close(); toast("Kassa yangilandi");
+    });
+    const close = openSheet("Kassa", "t-narx", form);
+  }
+
+  // ---------- render: narxlar (tez o'zgartirish) ----------
+  // Tannarx — dollarda (costUsd), sotish narxi — so'mda (price). Kurs o'zgarsa so'm narxi o'zi o'zgarmaydi,
+  // lekin zarar yoki ustamasi kam qolgan tovarlar "Narxi past" filtrida va Sotuv sahifasida ko'rsatiladi.
+  const narxMatch = (p, q) => !q || lc(p.name).includes(q) || lc(p.code).includes(q) || lc(p.category).includes(q);
+  let narxPending = false;
+  function renderNarx() {
+    const box = $("#narx-list");
+    // narx yozilayotgan paytda ro'yxatni qayta chizmaymiz (aks holda kursor yo'qoladi) — tahrir tugagach chizamiz
+    if (box.contains(document.activeElement)) { narxPending = true; return; }
+    narxPending = false;
+    const pi = priceIssues(), issues = new Set([...pi.loss, ...pi.low].map((p) => p.code));
+    if (state.narxFilter === "issue" && !issues.size) state.narxFilter = "all";
+    $("#narx-filter").replaceChildren(
+      h("button", { type: "button", role: "radio", "aria-checked": String(state.narxFilter !== "issue"), text: "Barcha tovarlar", onclick: () => { state.narxFilter = "all"; renderNarx(); } }),
+      h("button", { type: "button", role: "radio", "aria-checked": String(state.narxFilter === "issue"), text: `Narxi past (${issues.size})`, onclick: () => { state.narxFilter = "issue"; renderNarx(); } }));
+    // eski tovarlar: tannarx faqat so'mda — bir marta dollarga o'tkazish
+    const legacy = [...D.products.values()].filter((p) => N(p.cost) > 0 && !(N(p.costUsd) > 0));
+    $("#narx-migrate").replaceChildren(legacy.length ? h("button", { class: "banner", type: "button", onclick: () => migrateCosts(legacy) }, icon("warn"),
+      h("span", { text: `${legacy.length} ta tovar tannarxi so'mda yozilgan. Bosing — bugungi kurs (${num(curRate())}) bo'yicha dollarga o'tkaziladi.` })) : null);
+    const all = productsSorted(), q = lc($("#narx-search").value);
+    const rows = all.filter((p) => narxMatch(p, q) && (state.narxFilter !== "issue" || issues.has(p.code)));
+    if (!all.length) { box.replaceChildren(emptyBox("Tovarlar yo'q. Ombor yoki Firma → «Yuk keldi» orqali qo'shing.")); return; }
+    if (!rows.length) { box.replaceChildren(emptyBox("Hech narsa topilmadi")); return; }
+    box.replaceChildren(h("div", { class: "list" }, rows.map(priceRow)));
+  }
+  function migrateCosts(list) {
+    const r = curRate(), now = Date.now();
+    const ch = list.map((p) => ({ coll: "products", id: idFor(p.code), merge: true, set: { costUsd: r2(N(p.cost) / r), costAt: now, updatedAt: now } }));
+    for (let i = 0; i < ch.length; i += 400) save(ch.slice(i, i + 400));
+    toast(`${ch.length} ta tovar tannarxi dollarga o'tkazildi (1 $ = ${num(r)})`);
+  }
+  function priceRow(p) {
+    const rate = curRate();
+    const cost = h("input", { type: "number", min: "0", step: "any", inputmode: "decimal", class: "cost", value: costUsdOf(p, rate) ? String(r2(costUsdOf(p, rate))) : "", placeholder: "0", "aria-label": p.name + " tannarxi, dollarda" });
+    const sell = h("input", { type: "number", min: "0", step: "any", inputmode: "decimal", class: "sell", value: p.price ? String(p.price) : "", placeholder: "0", "aria-label": p.name + " sotish narxi, so'mda" });
+    const info = h("span"), hist = h("span");
+    const row = h("div", { class: "prow" },
+      h("div", { class: "ptop" }, h("b", { text: p.name || "Nomsiz" }), h("span", { text: `qoldiq ${num(p.qty)} ${p.unit || "dona"}` })),
+      h("div", { class: "pin" }, h("label", {}, "Tannarx, $", cost), h("label", {}, "Sotish narxi, so'm", sell)),
+      h("div", { class: "pfoot" }, info, hist));
+    const showInfo = () => {
+      const cs = N(cost.value) * rate, s = N(sell.value);
+      info.className = ""; info.textContent = "";
+      if (cs && s) {
+        const m = Math.round(((s - cs) / cs) * 100);
+        info.textContent = s < cs ? `Zarar: ${num(Math.round(cs - s))} so'm (tannarx ≈ ${num(Math.round(cs))})` : `Ustama ${m}% · ${num(Math.round(s - cs))} so'm (tannarx ≈ ${num(Math.round(cs))})`;
+        if (s < cs) info.className = "loss"; else if (m < MIN_MARGIN) info.className = "debt";
+      } else if (cs) info.textContent = `tannarx ≈ ${num(Math.round(cs))} so'm`;
+      hist.className = "";
+      hist.textContent = p.prevPrice != null && p.priceAt ? `oldingi narx ${num(p.prevPrice)} · ${dshow(p.priceAt)}` : "";
+    };
+    function commit(field, input) {
+      const v = field === "costUsd" ? r2(input.value) : Math.round(N(input.value)), old = field === "costUsd" ? r2(costUsdOf(p, rate)) : N(p.price);
+      if (input.value === "" || v === old) { input.value = old ? String(old) : ""; showInfo(); return; }
+      const now = Date.now();
+      const set = field === "price" ? { price: v, prevPrice: old, priceAt: now, updatedAt: now }
+        : { costUsd: v, prevCostUsd: old, cost: Math.round(v * rate), costAt: now, updatedAt: now }; // cost (so'm) — skaner uchun
+      save([{ coll: "products", id: idFor(p.code), merge: true, set }]);
+      Object.assign(p, set); showInfo();
+      hist.textContent = "✓ saqlandi"; hist.className = "ok";
+      row.classList.add("saved"); setTimeout(() => row.classList.remove("saved"), 900);
+    }
+    for (const [field, input] of [["costUsd", cost], ["price", sell]]) {
+      input.addEventListener("input", showInfo);
+      input.addEventListener("change", () => commit(field, input));
+      input.addEventListener("focus", () => input.select());
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        commit(field, input);
+        // Enter → keyingi tovarning shu narxiga o'tish
+        const all = [...$("#narx-list").querySelectorAll(field === "price" ? "input.sell" : "input.cost")];
+        const next = all[all.indexOf(input) + 1];
+        if (next) next.focus(); else input.blur();
+      });
+    }
+    showInfo();
+    return row;
+  }
+  $("#narx-list").addEventListener("focusout", () => setTimeout(() => { if (narxPending && !$("#narx-list").contains(document.activeElement)) renderNarx(); }, 50));
+
+  function bulkSheet() {
+    const q = lc($("#narx-search").value), rate = curRate();
+    const cats = [...new Set([...D.products.values()].map((p) => (p.category || "").trim()).filter(Boolean))].sort();
+    const issueCodes = () => { const pi = priceIssues(); return new Set([...pi.loss, ...pi.low].map((p) => p.code)); };
+    const scope = h("select", {},
+      q ? h("option", { value: "search", text: `Qidiruvdagi tovarlar («${$("#narx-search").value.trim()}»)` }) : null,
+      issueCodes().size ? h("option", { value: "issue", text: `Narxi past tovarlar (${issueCodes().size})` }) : null,
+      h("option", { value: "all", text: "Barcha tovarlar" }),
+      cats.map((c) => h("option", { value: "cat:" + c, text: "Toifa: " + c })));
+    const how = h("select", {},
+      h("option", { value: "markup", text: `Sotish narxi = tannarx × kurs (${num(rate)}) + ustama %` }),
+      h("option", { value: "price", text: "Sotish narxini foizga o'zgartirish" }),
+      h("option", { value: "costUsd", text: "Tannarxni ($) foizga o'zgartirish" }));
+    const pct = h("input", { type: "number", step: "any", inputmode: "decimal", placeholder: "masalan 15" });
+    const pctL = h("label");
+    const round = h("select", {}, [1, 100, 500, 1000].map((r) => h("option", { value: String(r), text: r === 1 ? "Yaxlitlamaslik" : `${num(r)} so'mgacha yaxlitlash` })));
+    round.value = "500";
+    const roundF = fld("Yaxlitlash", round);
+    const preview = h("div"), err = h("p", { class: "err" });
+    const pick = () => { const iss = issueCodes(); return [...D.products.values()].filter((p) => scope.value === "all" ? true : scope.value === "search" ? narxMatch(p, q) : scope.value === "issue" ? iss.has(p.code) : (p.category || "").trim() === scope.value.slice(4)); };
+    const roundSom = (v) => { const r = N(round.value) || 1; return Math.max(0, Math.round(v / r) * r); };
+    // tovar uchun: [eski, yangi, maydon]
+    function change(p) {
+      const k = 1 + N(pct.value) / 100;
+      if (how.value === "markup") { const c = costUsdOf(p, rate); return c ? [N(p.price), roundSom(c * rate * k), "price"] : null; }
+      if (how.value === "price") return N(p.price) ? [N(p.price), roundSom(N(p.price) * k), "price"] : null;
+      const c = costUsdOf(p, rate); return c ? [r2(c), r2(c * k), "costUsd"] : null;
+    }
+    const fmt = (v, f) => (f === "costUsd" ? usd(v) : num(v));
+    function upd() {
+      pctL.textContent = how.value === "markup" ? "Ustama, %" : "Necha foiz (+ oshirish, − tushirish)";
+      roundF.hidden = how.value === "costUsd";
+      const list = pick();
+      if (!N(pct.value) && how.value !== "markup") { preview.replaceChildren(h("p", { class: "hint", text: `${list.length} ta tovar tanlandi. Foizni kiriting.` })); return; }
+      const rows = list.map((p) => [p, change(p)]).filter(([, c]) => c).slice(0, 6);
+      preview.replaceChildren(h("p", { class: "hint", text: `${list.filter((p) => change(p)).length} ta tovar o'zgaradi. Namuna:` }),
+        h("table", { class: "items" }, h("tbody", {}, rows.map(([p, [a, b, f]]) => h("tr", {}, h("td", { text: p.name }), h("td", { class: "r", text: `${fmt(a, f)} → ${fmt(b, f)}` }))))));
+    }
+    [scope, how, pct, round].forEach((el) => { el.addEventListener("input", upd); el.addEventListener("change", upd); });
+    let armed = false;
+    const go = h("button", { class: "btn primary", type: "submit", text: "Narxlarni o'zgartirish" });
+    const form = h("form", { class: "stack" }, fld("Qaysi tovarlar", scope), fld("Qanday", how), h("div", { class: "field" }, pctL, pct), roundF, preview, err, go);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const p100 = N(pct.value);
+      if (!p100 && how.value !== "markup") { err.textContent = "Foizni kiriting"; pct.focus(); return; }
+      if (p100 <= -100) { err.textContent = "Foiz -100 dan katta bo'lishi kerak"; return; }
+      const now = Date.now();
+      const ch = pick().map((p) => {
+        const c = change(p); if (!c || c[0] === c[1]) return null;
+        const [old, v, f] = c;
+        const set = f === "price" ? { price: v, prevPrice: old, priceAt: now, updatedAt: now } : { costUsd: v, prevCostUsd: old, cost: Math.round(v * rate), costAt: now, updatedAt: now };
+        return { coll: "products", id: idFor(p.code), merge: true, set };
+      }).filter(Boolean);
+      if (!ch.length) { err.textContent = "O'zgaradigan narx topilmadi (tannarx yoki narx kiritilmagan bo'lishi mumkin)"; return; }
+      if (!armed) { armed = true; go.textContent = `Ha, ${ch.length} ta tovar narxini o'zgartirish`; return; }
+      for (let i = 0; i < ch.length; i += 400) save(ch.slice(i, i + 400));
+      close(); toast(`${ch.length} ta tovar narxi o'zgartirildi`);
+    });
+    if (issueCodes().size) scope.value = "issue";
+    upd();
+    const close = openSheet("Ko'p tovar narxini o'zgartirish", "t-narx", form);
+  }
+
+  // ---------- render: ombor ----------
+  function renderOmbor() {
+    const all = productsSorted(), sv = stockValue();
+    $("#ombor-stats").replaceChildren(stat("Xil tovar", num(all.length)), stat("Jami miqdor", num(sv.q)), stat("Tannarxda", usd(sv.usd), true));
+    const q = lc($("#ombor-search").value);
+    const rows = q ? all.filter((p) => lc(p.name).includes(q) || lc(p.code).includes(q) || lc(p.category).includes(q)) : all;
+    const box = $("#ombor-list");
+    if (!all.length) { box.replaceChildren(emptyBox("Ombor bo'sh. «Yangi tovar» tugmasi yoki Firma → «Yuk keldi» orqali tovar qo'shing.")); return; }
+    if (!rows.length) { box.replaceChildren(emptyBox("Hech narsa topilmadi")); return; }
+    box.replaceChildren(h("div", { class: "list" }, rows.map((p) => {
+      const qty = N(p.qty);
+      return h("button", { class: "item", type: "button", onclick: () => productSheet(p) },
+        h("span", { class: "n", text: p.name || "Nomsiz" }),
+        h("span", { class: "q" }, h("b", { class: qty <= 0 ? "minus" : null, text: num(qty) }), h("span", { text: qty <= 0 ? "tugagan" : p.unit || "dona" })),
+        h("span", { class: "c", text: [costUsdOf(p) ? "tannarx " + usd(costUsdOf(p)) : null, p.price ? "sotish " + num(p.price) + " so'm" : null, p.code].filter(Boolean).join(" · ") }));
+    })));
+  }
+
+
+  // ---------- render: parties (nasiya / firma) ----------
+  const state = { tab: "home", cust: null, firm: null, nfilter: "debt", narxFilter: "all" };
+  function partyList(kind, ids, bal, onOpen, emptyText) {
+    const fmtV = kind === "firm" ? (v) => usd(v) : (v) => num(v); // firmalar — dollarda, mijozlar — so'mda
+    if (!ids.length) return emptyBox(emptyText);
+    return h("div", { class: "list" }, ids.map((p) => {
+      const raw = bal.get(p.id) || 0, v = kind === "firm" ? (Math.abs(raw) < 0.005 ? 0 : r2(raw)) : Math.round(raw);
+      return h("button", { class: "item", type: "button", onclick: () => onOpen(p.id) },
+        h("span", { class: "n", text: p.name }),
+        h("span", { class: "q" }, h("b", { class: v > 0 ? "debt" : v < 0 ? "plus" : "zero", text: fmtV(Math.abs(v)) }),
+          h("span", { text: v > 0 ? (kind === "cust" ? "qarzi bor" : "qarzimiz") : v < 0 ? "oldindan to'langan" : "hisob toza" })),
+        h("span", { class: "c", text: p.phone || " " }));
+    }));
+  }
+  function renderNasiya() {
+    const B = balances().c, m = period(monthStart());
+    let total = 0, n = 0; for (const v of B.values()) if (v > 0.5) { total += v; n++; }
+    $("#nasiya-stats").replaceChildren(stat("Jami nasiya", num(Math.round(total)), true), stat("Qarzdorlar", num(n)), stat("Oyda yig'ildi", num(m.collected)));
+    document.querySelectorAll("#nasiya-filter button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === state.nfilter)));
+    const q = lc($("#nasiya-search").value);
+    let list = [...D.customers.values()];
+    if (state.nfilter === "debt") list = list.filter((c) => (B.get(c.id) || 0) > 0.5);
+    if (q) list = list.filter((c) => lc(c.name).includes(q) || lc(c.phone).includes(q));
+    list.sort((a, b) => state.nfilter === "debt" ? (B.get(b.id) || 0) - (B.get(a.id) || 0) : String(a.name).localeCompare(String(b.name), "uz"));
+    $("#nasiya-list").replaceChildren(partyList("cust", list, B, (id) => openParty("cust", id),
+      D.customers.size ? (state.nfilter === "debt" ? "Qarzdor mijoz yo'q" : "Topilmadi") : "Mijozlar yo'q. «Mijoz» tugmasi bilan qo'shing yoki optom sotuvda yangi mijoz kiriting."));
+    const show = state.cust && D.customers.has(state.cust);
+    $("#nasiya-main").hidden = !!show; $("#nasiya-detail").hidden = !show;
+    if (show) renderPartyDetail("cust", state.cust, B);
+  }
+  function renderFirma() {
+    const B = balances().f, m = period(monthStart());
+    let total = 0; for (const v of B.values()) if (v > 0.005) total += v;
+    $("#firma-stats").replaceChildren(stat("Qarzimiz", usd(total), true), stat("Oyda yuk keldi", usd(m.kirimUsd)), stat("Oyda to'landi", usd(m.toFirmUsd)));
+    const list = [...D.firms.values()].sort((a, b) => (B.get(b.id) || 0) - (B.get(a.id) || 0) || String(a.name).localeCompare(String(b.name), "uz"));
+    $("#firma-list").replaceChildren(partyList("firm", list, B, (id) => openParty("firm", id), "Firmalar yo'q. «Yangi firma» yoki «Yuk keldi» orqali qo'shing."));
+    $("#firma-ops").replaceChildren(opsList(opsSorted().filter((o) => TYPES[o.type].party === "firm").slice(0, 30), { empty: "Hali yuk kelmagan" }));
+    const show = state.firm && D.firms.has(state.firm);
+    $("#firma-main").hidden = !!show; $("#firma-detail").hidden = !show;
+    if (show) renderPartyDetail("firm", state.firm, B);
+  }
+  function openParty(kind, id) { state[kind] = id; kind === "cust" ? renderNasiya() : renderFirma(); window.scrollTo(0, 0); }
+  function renderPartyDetail(kind, id, B) {
+    const isC = kind === "cust";
+    const p = (isC ? D.customers : D.firms).get(id);
+    const raw = B.get(id) || 0, v = isC ? Math.round(raw) : (Math.abs(raw) < 0.005 ? 0 : r2(raw));
+    const ops = opsSorted().filter((o) => (isC ? o.customerId : o.firmId) === id);
+    const back = () => { state[kind] = null; isC ? renderNasiya() : renderFirma(); };
+    $(isC ? "#nasiya-detail" : "#firma-detail").replaceChildren(
+      h("button", { class: "btn ghost", type: "button", onclick: back }, icon("back"), isC ? "Nasiya" : "Firmalar"),
+      h("div", { class: "card" },
+        h("p", { class: "nm", text: p.name }),
+        p.phone ? h("a", { href: "tel:" + p.phone.replace(/[^\d+]/g, ""), class: "hint", text: p.phone }) : null,
+        p.note ? h("p", { class: "hint", text: p.note }) : null,
+        h("span", { class: "hint", text: v > 0 ? (isC ? "Mijozning qarzi" : "Firmaga qarzimiz") : v < 0 ? "Oldindan to'langan" : "Hisob toza" }),
+        h("span", { class: "big " + (v > 0 ? "debt" : v < 0 ? "plus" : "zero"), text: isC ? som(Math.abs(v)) : usd(Math.abs(v)) }),
+        !isC && v ? h("span", { class: "hint", text: `≈ ${som(Math.abs(v) * curRate())} (bugungi kurs)` }) : null),
+      h("div", { class: "row" },
+        isC ? h("button", { class: "btn primary", type: "button", onclick: () => moneyForm("yigim", id) }, icon("cash"), "Pul yig'ish")
+            : h("button", { class: "btn primary", type: "button", onclick: () => kirimForm(id) }, icon("truck"), "Yuk keldi"),
+        isC ? h("button", { class: "btn", type: "button", onclick: () => saleForm(id, "nasiya") }, icon("nasiya"), "Nasiyaga berish")
+            : h("button", { class: "btn", type: "button", onclick: () => moneyForm("tolov", id) }, icon("cash"), "Pul topshirish")),
+      h("button", { class: "btn", type: "button", onclick: () => partyForm(kind, p) }, "Ma'lumotlarini tahrirlash"),
+      h("h2", { class: "sec", text: "Tarix" }),
+      opsList(ops, { noParty: true, empty: "Hali amal yo'q" }));
+  }
+
+  function renderAll() { renderHome(); renderNarx(); renderOmbor(); renderNasiya(); renderFirma(); }
+
+  // ---------- forms: party ----------
+  function partyForm(kind, p) {
+    const isC = kind === "cust", coll = isC ? "customers" : "firms";
+    const name = h("input", { type: "text", value: p ? p.name : "", placeholder: isC ? "Masalan: Akmal aka (Chilonzor)" : "Masalan: Sony Distribution" });
+    const phone = h("input", { type: "tel", value: p ? p.phone || "" : "", placeholder: "+998 90 123 45 67", inputmode: "tel" });
+    const note = h("textarea", { placeholder: "Manzil, izoh…" }, p ? p.note || "" : "");
+    const opening = p ? null : numIn("", "0");
+    const err = h("p", { class: "err" });
+    const hasOps = p && [...D.ops.values()].some((o) => (isC ? o.customerId : o.firmId) === p.id);
+    let armed = false;
+    const del = p ? h("button", { class: "btn danger", type: "button", onclick: (e) => {
+      if (hasOps) { err.textContent = "Bu " + (isC ? "mijozda" : "firmada") + " amallar bor — o'chirib bo'lmaydi."; return; }
+      if (!armed) { armed = true; e.target.textContent = "Ha, o'chirish"; return; }
+      save([{ coll, id: p.id, del: true }]); state[kind] = null; close(); toast("O'chirildi");
+    } }, "O'chirish") : null;
+    const form = h("form", { class: "stack" },
+      fld("Nomi *", name), fld("Telefon", phone), fld("Izoh", note),
+      opening ? fld(isC ? "Oldingi nasiyasi (bo'lsa), so'm" : "Firmaga oldingi qarzimiz (bo'lsa), $", opening) : null,
+      opening ? h("p", { class: "hint", text: "Dasturdan oldin yozilgan daftar qoldig'ini shu yerga kiriting." }) : null,
+      err, h("button", { class: "btn primary", type: "submit", text: p ? "Saqlash" : "Qo'shish" }), del);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nm = name.value.trim(); if (!nm) { err.textContent = "Nomini kiriting"; name.focus(); return; }
+      const now = Date.now(), id = p ? p.id : rid(isC ? "m-" : "f-");
+      const ch = [{ coll, id, set: { id, name: nm, phone: phone.value.trim(), note: note.value.trim(), createdAt: p ? p.createdAt || now : now, updatedAt: now } }];
+      const op = opening ? N(opening.value) : 0;
+      if (op > 0) { const oid = rid("o-"); ch.push({ coll: "ops", id: oid, set: isC
+        ? { id: oid, type: "mqarz", customerId: id, amount: Math.round(op), note: "Boshlang'ich qoldiq", at: now, createdAt: now }
+        : { id: oid, type: "fqarz", firmId: id, amountUsd: r2(op), rate: curRate(), note: "Boshlang'ich qoldiq", at: now, createdAt: now } }); }
+      save(ch); close(); toast(p ? "Saqlandi" : (isC ? "Mijoz" : "Firma") + " qo'shildi");
+    });
+    const close = openSheet(p ? "Tahrirlash" : isC ? "Yangi mijoz" : "Yangi firma", isC ? "t-nasiya" : "t-firma", form);
+  }
+
+  // party <select> with "+ yangi" option
+  function partyPicker(kind, selected, { cashOption, onChange } = {}) {
+    const isC = kind === "cust", B = isC ? balances().c : balances().f;
+    const sel = h("select", {});
+    sel.append(h("option", { value: "", text: cashOption ? "Naqd xaridor (mijozsiz)" : isC ? "— Mijozni tanlang —" : "— Firmani tanlang —" }));
+    [...(isC ? D.customers : D.firms).values()].sort((a, b) => String(a.name).localeCompare(String(b.name), "uz"))
+      .forEach((p) => { const v = isC ? Math.round(B.get(p.id) || 0) : r2(B.get(p.id) || 0); sel.append(h("option", { value: p.id, text: p.name + (v > 0 ? `  (${isC ? "qarzi " + num(v) : "qarzimiz " + usd(v)})` : "") })); });
+    sel.append(h("option", { value: "__new", text: isC ? "+ Yangi mijoz qo'shish" : "+ Yangi firma qo'shish" }));
+    sel.value = selected || "";
+    const nm = h("input", { type: "text", placeholder: "Nomi" }), ph = h("input", { type: "tel", placeholder: "Telefon", inputmode: "tel" });
+    const extra = h("div", { class: "grid2", hidden: true }, fld("Nomi *", nm), fld("Telefon", ph));
+    sel.addEventListener("change", () => { extra.hidden = sel.value !== "__new"; if (!extra.hidden) nm.focus(); onChange && onChange(); });
+    return {
+      el: h("div", { class: "stack" }, fld(isC ? "Mijoz" : "Firma", sel), extra),
+      value: () => sel.value,
+      balance: () => (isC ? Math.round(B.get(sel.value) || 0) : r2(B.get(sel.value) || 0)),
+      resolve(ch, now) {
+        if (sel.value !== "__new") return { id: sel.value || null };
+        const name = nm.value.trim(); if (!name) { nm.focus(); return { error: "Yangi " + (isC ? "mijoz" : "firma") + " nomini kiriting" }; }
+        const id = rid(isC ? "m-" : "f-");
+        ch.push({ coll: isC ? "customers" : "firms", id, set: { id, name, phone: ph.value.trim(), note: "", createdAt: now, updatedAt: now } });
+        return { id };
+      },
+    };
+  }
+
+  // ---------- forms: tovar qatorlari ----------
+  function linesEditor(kind, onChange) {
+    const isK = kind === "kirim";
+    const listId = rid("dl-");
+    const dl = h("datalist", { id: listId }, productsSorted().map((p) => h("option", { value: p.name, label: `qoldiq ${num(p.qty)} ${p.unit || "dona"}` + (p.code ? " · " + p.code : "") })));
+    const rows = [], box = h("div", { class: "lines" });
+    function addRow() {
+      const name = h("input", { type: "text", list: listId, placeholder: "Nomi yoki shtrix-kodi", autocomplete: "off" });
+      const qty = numIn("", "0"), price = numIn("", "0"), sell = isK ? numIn("", "—") : null;
+      const info = h("span"), sum = h("b");
+      const row = { name, qty, price, sell, info, sum, product: null, auto: true, autoSell: true };
+      const x = h("button", { class: "x", type: "button", "aria-label": "Qatorni o'chirish", text: "×", onclick: () => { rows.splice(rows.indexOf(row), 1); row.el.remove(); if (!rows.length) addRow(); update(); } });
+      row.el = h("div", { class: "line" },
+        h("div", { class: "top" }, fld("Tovar", name), x),
+        h("div", { class: isK ? "grid3" : "grid2" }, fld("Miqdori", qty), fld(isK ? "Tannarx, $" : "Narxi, so'm", price), isK ? fld("Sotish, so'm", sell) : null),
+        h("div", { class: "foot" }, info, sum));
+      name.addEventListener("input", () => {
+        const p = findProduct(name.value);
+        if (p !== row.product) {
+          row.product = p;
+          if (p) {
+            if (row.auto || !price.value) { price.value = isK ? (costUsdOf(p) ? String(r2(costUsdOf(p))) : "") : (p.price || ""); row.auto = true; }
+            if (sell && (row.autoSell || !sell.value)) { sell.value = p.price || ""; row.autoSell = true; }
+            if (p.code === name.value.trim()) name.value = p.name; // shtrix-kod bilan topilsa nomini ko'rsatamiz
+          }
+        }
+        update();
+      });
+      price.addEventListener("input", () => { row.auto = false; update(); });
+      if (sell) sell.addEventListener("input", () => { row.autoSell = false; });
+      qty.addEventListener("input", update);
+      rows.push(row); box.append(row.el);
+      return row;
+    }
+    function update() {
+      for (const r of rows) {
+        const q = N(r.qty.value), pr = N(r.price.value), p = r.product, nm = r.name.value.trim();
+        r.sum.textContent = q && pr ? (isK ? usd(q * pr) : som(q * pr)) : "";
+        r.info.className = "";
+        if (p) {
+          const short = !isK && q > N(p.qty);
+          r.info.textContent = `Omborda: ${num(p.qty)} ${p.unit || "dona"}` + (short ? " — yetmaydi!" : "");
+          if (short) r.info.className = "warn";
+        } else r.info.textContent = nm ? (isK ? "Yangi tovar — omborga qo'shiladi" : "Omborda bunday tovar yo'q") : "";
+        if (!p && nm && !isK) r.info.className = "warn";
+      }
+      onChange && onChange();
+    }
+    addRow();
+    return {
+      el: h("div", { class: "stack" }, dl, box, h("button", { class: "btn small", type: "button", onclick: () => { addRow().name.focus(); } }, icon("plus"), "Yana tovar qo'shish")),
+      total: () => { const t = rows.reduce((s, r) => s + N(r.qty.value) * N(r.price.value), 0); return isK ? r2(t) : Math.round(t); },
+      // birlashtirilgan, tekshirilgan qatorlar
+      get() {
+        const out = new Map();
+        for (const r of rows) {
+          const nm = r.name.value.trim(), q = N(r.qty.value), pr = N(r.price.value);
+          if (!nm && !q) continue;
+          if (!nm) return { error: "Tovar nomini kiriting" };
+          if (q <= 0) return { error: `«${nm}» uchun miqdorni kiriting` };
+          const p = findProduct(nm);
+          if (!p && !isK) return { error: `«${nm}» omborda yo'q. Avval Ombor yoki Firma → «Yuk keldi» orqali qo'shing.` };
+          const key = p ? "p:" + p.code : "n:" + lc(nm);
+          const prev = out.get(key);
+          if (prev && prev.price !== pr) return { error: `«${nm}» ikki xil narx bilan ikki marta yozilgan` };
+          out.set(key, { product: p, name: p ? p.name : nm, qty: (prev ? prev.qty : 0) + q, price: pr, sell: r.sell ? N(r.sell.value) : 0 });
+        }
+        if (!out.size) return { error: "Kamida bitta tovar kiriting" };
+        return { lines: [...out.values()] };
+      },
+    };
+  }
+
+  function totalsBox(rows) {
+    const els = rows.map(([label, big]) => { const b = h("b", { class: big ? "big" : null }); return { label: h("span", { text: label }), b }; });
+    return { el: h("div", { class: "totals" }, els.flatMap((x) => [x.label, x.b])), set: (i, v, cls) => { els[i].b.textContent = v; if (cls !== undefined) els[i].b.className = (rows[i][1] ? "big " : "") + (cls || ""); } };
+  }
+
+  // pul kiritish maydoni: summa + valyuta (so'm / $), kurs bo'yicha ikkinchi valyutadagi qiymati ko'rsatiladi
+  function payField(label, defCur, rateIn, onChange) {
+    const amount = numIn(""), cur = h("select", { "aria-label": "Valyuta" }, h("option", { value: "USD", text: "$" }), h("option", { value: "UZS", text: "so'm" }));
+    cur.value = defCur; cur.style.width = "86px"; cur.style.flex = "none";
+    const hint = h("p", { class: "hint" });
+    const rate = () => N(rateIn ? rateIn.value : curRate()) || curRate();
+    const api = {
+      el: h("div", { class: "field" }, h("label", { text: label }), h("div", { style: "display:flex;gap:8px" }, amount, cur), hint),
+      cur: () => cur.value, amount: () => (cur.value === "USD" ? r2(amount.value) : Math.round(N(amount.value))),
+      usd: () => (cur.value === "USD" ? r2(amount.value) : N(amount.value) / rate()),
+      som: () => (cur.value === "UZS" ? Math.round(N(amount.value)) : Math.round(N(amount.value) * rate())),
+      set(v, c) { if (c) cur.value = c; amount.value = v ? String(cur.value === "USD" ? r2(v) : Math.round(v)) : ""; api.upd(); },
+      upd() { const a = N(amount.value); hint.textContent = a ? (cur.value === "USD" ? `≈ ${som(a * rate())}` : `≈ ${usd(a / rate())}`) + ` (kurs ${num(rate())})` : ""; },
+      input: amount,
+    };
+    amount.addEventListener("input", () => { api.upd(); onChange && onChange(); });
+    cur.addEventListener("change", () => { api.upd(); onChange && onChange(); });
+    return api;
+  }
+
+  // ---------- form: yuk keldi (kirim) — firma bilan hisob dollarda ----------
+  function kirimForm(firmId) {
+    const err = h("p", { class: "err" });
+    const firm = partyPicker("firm", firmId);
+    const date = dateIn(), note = h("input", { type: "text", placeholder: "Nakladnoy raqami, izoh…" });
+    const rateIn = numIn(String(curRate()));
+    const tot = totalsBox([["Yuk summasi", true], ["Hozir to'landi", false], ["Firmaga qarzga qoladi", false]]);
+    const upd = () => {
+      const t = lines.total(), pd = Math.min(pay.usd(), t);
+      tot.set(0, usd(t)); tot.set(1, usd(pd)); tot.set(2, usd(t - pd), t - pd > 0.004 ? "debt" : "");
+    };
+    const pay = payField("Hozir to'langan pul (bo'lsa)", "USD", rateIn, () => upd());
+    const lines = linesEditor("kirim", upd);
+    rateIn.addEventListener("input", () => { pay.upd(); upd(); });
+    const quick = h("div", { class: "quick" },
+      h("button", { type: "button", text: "Hammasi qarzga", onclick: () => { pay.set(0); upd(); } }),
+      h("button", { type: "button", text: "To'liq to'landi ($)", onclick: () => { pay.set(lines.total(), "USD"); upd(); } }));
+    const form = h("form", { class: "stack" }, firm.el, h("div", { class: "grid2" }, fld("Sana", date), fld("Kurs (1 $)", rateIn)),
+      h("h2", { class: "sec", text: "Kelgan tovarlar (tannarx dollarda)" }), lines.el,
+      tot.el, pay.el, quick, fld("Izoh", note), err,
+      h("button", { class: "btn primary", type: "submit" }, icon("truck"), "Yukni omborga qabul qilish"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const now = Date.now(), ch = [], rate = N(rateIn.value);
+      if (!(rate > 0)) { err.textContent = "Kursni kiriting"; return; }
+      const f = firm.resolve(ch, now); if (f.error) { err.textContent = f.error; return; }
+      if (!f.id) { err.textContent = "Firmani tanlang"; return; }
+      const L = lines.get(); if (L.error) { err.textContent = L.error; return; }
+      const items = L.lines.map((l) => {
+        const costUsd = r2(l.price), cost = Math.round(l.price * rate); // cost (so'm) — skaner va eski hisob uchun
+        if (l.product) {
+          const set = { costUsd, cost, costAt: now, updatedAt: now }; if (l.sell > 0) set.price = l.sell;
+          ch.push({ coll: "products", id: idFor(l.product.code), merge: true, set, inc: { qty: l.qty } });
+          return { code: l.product.code, name: l.product.name, qty: l.qty, price: costUsd };
+        }
+        const code = "D" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+        ch.push({ coll: "products", id: idFor(code), set: { code, name: l.name, category: "", price: l.sell || 0, costUsd, cost, qty: l.qty, unit: "dona", note: "", serial: false, createdAt: now, updatedAt: now, scanCount: 0, soldCount: 0 } });
+        return { code, name: l.name, qty: l.qty, price: costUsd };
+      });
+      const totalUsd = r2(items.reduce((s, i) => s + i.qty * i.price, 0));
+      const paidUsd = r2(Math.min(pay.usd(), totalUsd));
+      // to'langan summani o'z valyutasida saqlaymiz (kassadan shu valyutada chiqadi)
+      const payCur = pay.cur(), payAmount = paidUsd > 0 ? (pay.usd() > totalUsd ? (payCur === "USD" ? totalUsd : Math.round(totalUsd * rate)) : pay.amount()) : 0;
+      const id = rid("o-");
+      ch.push({ coll: "ops", id, set: { id, type: "kirim", cur: "USD", rate, firmId: f.id, items, totalUsd, paidUsd, payCur, payAmount, note: note.value.trim(), at: atFromDate(date.value), createdAt: now } });
+      save(ch); close(); toast(`Yuk qabul qilindi: ${items.length} xil tovar, ${usd(totalUsd)}`);
+    });
+    upd();
+    const close = openSheet("Yuk keldi", "t-firma", form);
+  }
+
+  // ---------- form: sotuv — dona / optom / nasiya ----------
+  // dona   — do'konda chakana, mijozsiz, to'liq naqd → "chakana" amali
+  // optom  — ulgurji, mijoz ixtiyoriy, odatda naqd (qisman nasiya ham mumkin) → "sotuv"
+  // nasiya — mijoz shart, to'lanmagan qismi mijoz qarziga yoziladi → "sotuv" (kind: "nasiya")
+  function saleForm(customerId, kind = "optom") {
+    const isD = kind === "dona", isN = kind === "nasiya";
+    const err = h("p", { class: "err" });
+    const date = dateIn(), note = h("input", { type: "text", placeholder: "Izoh" });
+    const paid = numIn(""); let paidTouched = false;
+    const tot = isD ? totalsBox([["Jami summa", true]]) : totalsBox([["Jami summa", true], [isN ? "Hozir to'landi" : "Naqd to'landi", false], ["Nasiyaga yoziladi", false]]);
+    const cust = isD ? null : partyPicker("cust", customerId, { cashOption: !isN, onChange: () => upd() });
+    const upd = () => {
+      const t = lines.total();
+      tot.set(0, som(t));
+      if (isD) return;
+      if (!paidTouched) paid.value = isN ? "0" : String(t);
+      const pd = Math.min(N(paid.value), t);
+      tot.set(1, som(pd)); tot.set(2, som(t - pd), t - pd > 0 ? "debt" : "");
+    };
+    const lines = linesEditor("sotuv", upd);
+    paid.addEventListener("input", () => { paidTouched = true; upd(); });
+    const quick = isD ? null : h("div", { class: "quick" },
+      h("button", { type: "button", text: "Hammasi naqd", onclick: () => { paid.value = String(lines.total()); paidTouched = true; upd(); } }),
+      h("button", { type: "button", text: "Hammasi nasiyaga", onclick: () => { paid.value = "0"; paidTouched = true; upd(); } }));
+    const form = h("form", { class: "stack" },
+      cust ? cust.el : null, fld("Sana", date), h("h2", { class: "sec", text: "Sotilgan tovarlar" }), lines.el,
+      tot.el, isD ? null : fld(isN ? "Hozir to'langan pul (bo'lsa), so'm" : "Naqd to'langan pul, so'm", paid), quick,
+      isD ? h("p", { class: "hint", text: "Kamera bilan sotish uchun telefondagi alohida «Skaner» ilovasidan foydalaning — u yerda sotilganlar ham shu hisobga tushadi." }) : null,
+      fld("Izoh", note), err,
+      h("button", { class: "btn primary", type: "submit" }, icon(isD ? "dona" : isN ? "nasiya" : "optom"), isD ? "Sotildi" : isN ? "Nasiyaga berish" : "Sotuvni saqlash"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const now = Date.now(), ch = [];
+      const L = lines.get(); if (L.error) { err.textContent = L.error; return; }
+      const rate = rateAt(atFromDate(date.value));
+      const total = Math.round(L.lines.reduce((s, l) => s + l.qty * l.price, 0));
+      const pd = isD ? total : Math.round(Math.min(N(paid.value), total));
+      let custId = null;
+      if (!isD) {
+        const c = cust.resolve(ch, now); if (c.error) { err.textContent = c.error; return; }
+        custId = c.id || null;
+        if (!custId && (isN || pd < total)) { err.textContent = "Nasiyaga berish uchun mijozni tanlang yoki yangi mijoz qo'shing"; return; }
+      }
+      const items = L.lines.map((l) => {
+        ch.push({ coll: "products", id: idFor(l.product.code), merge: true, set: { updatedAt: now, lastSold: now }, inc: { qty: -l.qty, soldCount: l.qty } });
+        return { code: l.product.code, name: l.product.name, qty: l.qty, price: l.price, costUsd: r2(costUsdOf(l.product, rate)), cost: Math.round(costUsdOf(l.product, rate) * rate) };
+      });
+      const id = rid("o-"), at = atFromDate(date.value), nt = note.value.trim();
+      ch.push({ coll: "ops", id, set: isD
+        ? { id, type: "chakana", items, total, paid: total, rate, note: nt, at, createdAt: now }
+        : { id, type: "sotuv", kind, customerId: custId, items, total, paid: pd, rate, note: nt, at, createdAt: now } });
+      save(ch); close();
+      toast(total - pd > 0 ? `Saqlandi. Nasiyaga: ${som(total - pd)}` : `Sotildi: ${som(total)}`);
+    });
+    upd();
+    const close = openSheet(isD ? "Dona sotuv" : isN ? "Nasiyaga sotuv" : "Optom sotuv", isD ? "t-ombor" : isN ? "t-nasiya" : "t-optom", form);
+  }
+
+  // ---------- form: pul (nasiya yig'ish — so'mda; firmaga to'lov — dollarda) ----------
+  // Har ikkalasida pul so'm yoki dollarda berilishi mumkin: kassadan o'sha valyutada chiqadi/kiradi,
+  // qarz esa o'z valyutasida (mijoz — so'm, firma — $) kurs bo'yicha kamayadi.
+  function moneyForm(type, partyId) {
+    const isY = type === "yigim", kind = isY ? "cust" : "firm";
+    const err = h("p", { class: "err" });
+    const date = dateIn(), note = h("input", { type: "text", placeholder: isY ? "Izoh" : "Kim orqali, izoh…" });
+    const rateIn = numIn(String(curRate()));
+    const balHint = h("p", { class: "hint" }), effect = h("p", { class: "hint" });
+    const pay = payField("Summa", isY ? "UZS" : "USD", rateIn, () => upd());
+    const all = h("button", { type: "button", onclick: () => { const b = picker.balance(); if (b > 0) pay.set(pay.cur() === (isY ? "UZS" : "USD") ? b : isY ? b / N(rateIn.value) : b * N(rateIn.value)); upd(); } });
+    const picker = partyPicker(kind, partyId, { onChange: () => upd() });
+    function upd() {
+      const b = picker.balance(), sel = picker.value() && picker.value() !== "__new";
+      balHint.textContent = sel ? (b > 0 ? (isY ? "Joriy qarzi: " + som(b) : "Joriy qarzimiz: " + usd(b)) : "Qarz yo'q") : "";
+      all.textContent = b > 0 ? "Hammasi: " + (isY ? num(b) + " so'm" : usd(b)) : ""; all.hidden = !(b > 0);
+      const v = isY ? pay.som() : pay.usd();
+      effect.textContent = v ? (isY ? `Qarzdan ${som(v)} ayiriladi` : `Firmaga qarzdan ${usd(v)} ayiriladi`) : "";
+    }
+    rateIn.addEventListener("input", () => { pay.upd(); upd(); });
+    const form = h("form", { class: "stack" }, picker.el, balHint, pay.el, h("div", { class: "quick" }, all), effect,
+      h("div", { class: "grid2" }, fld("Sana", date), fld("Kurs (1 $)", rateIn)), fld("Izoh", note), err,
+      h("button", { class: "btn primary", type: "submit" }, icon("cash"), isY ? "Pulni qabul qilish" : "To'lovni saqlash"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const now = Date.now(), ch = [], rate = N(rateIn.value);
+      if (!(rate > 0)) { err.textContent = "Kursni kiriting"; return; }
+      const p = picker.resolve(ch, now); if (p.error) { err.textContent = p.error; return; }
+      if (!p.id) { err.textContent = isY ? "Mijozni tanlang" : "Firmani tanlang"; return; }
+      if (!(pay.amount() > 0)) { err.textContent = "Summani kiriting"; pay.input.focus(); return; }
+      const id = rid("o-"), base = { id, type, payCur: pay.cur(), payAmount: pay.amount(), rate, note: note.value.trim(), at: atFromDate(date.value), createdAt: now };
+      ch.push({ coll: "ops", id, set: isY ? { ...base, customerId: p.id, amount: pay.som() } : { ...base, firmId: p.id, amountUsd: r2(pay.usd()) } });
+      save(ch); close(); toast((isY ? "Nasiya yig'ildi: " : "Firmaga to'landi: ") + money(pay.amount(), pay.cur()));
+    });
+    upd();
+    const close = openSheet(isY ? "Nasiya yig'ish" : "Firmaga pul topshirish", isY ? "t-nasiya" : "t-firma", form);
+  }
+  // ---------- form: kunlik savdo summasi ----------
+  function dailyForm(dayTs) {
+    const err = h("p", { class: "err" });
+    const amount = numIn(""), date = dateIn(dayTs), note = h("input", { type: "text", placeholder: "Masalan: kechki smena, kartadan…" });
+    const already = h("p", { class: "hint" });
+    const upd = () => {
+      const d = dailyTotals().find((x) => x.day === date.value);
+      already.textContent = d && d.retail ? `Bu kunga allaqachon ${som(d.retail)} kiritilgan — yangi summa ustiga qo'shiladi.` : "";
+    };
+    date.addEventListener("input", upd); date.addEventListener("change", upd);
+    const form = h("form", { class: "stack" },
+      h("p", { class: "hint", text: "Skanerda «Sotuv» rejimida sotilganlar avtomatik hisoblanadi. Bu yerga faqat skanersiz sotilgan pul summasini kiriting." }),
+      fld("Sana", date), fld("Savdo summasi, so'm", amount), already, fld("Izoh", note), err,
+      h("button", { class: "btn primary", type: "submit" }, icon("cash"), "Savdoni qo'shish"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault(); err.textContent = "";
+      const a = Math.round(N(amount.value)); if (a <= 0) { err.textContent = "Summani kiriting"; amount.focus(); return; }
+      const now = Date.now(), id = rid("o-");
+      save([{ coll: "ops", id, set: { id, type: "kunlik", amount: a, rate: rateAt(atFromDate(date.value)), note: note.value.trim(), at: atFromDate(date.value), createdAt: now } }]);
+      close(); toast("Kunlik savdo qo'shildi: " + som(a));
+    });
+    upd();
+    const close = openSheet("Kunlik savdo", "t-optom", form);
+  }
+  function daySheet(d) {
+    const end = d.at + 86400000;
+    const list = opsSorted().filter((o) => N(o.at) >= d.at && N(o.at) < end);
+    const close = openSheet(dshow(d.at), "t-optom", h("div", { class: "stack" },
+      h("div", { class: "totals" },
+        h("span", { text: "Jami savdo" }), h("b", { class: "big", text: som(d.retail + d.optom) }),
+        h("span", { text: "Do'konda (chakana)" }), h("b", { text: som(d.retail) }),
+        h("span", { text: "Optom" }), h("b", { text: som(d.optom) }),
+        h("span", { text: "Dollarda" }), h("b", { text: usd((d.retail + d.optom) / rateAt(d.at)) })),
+      h("button", { class: "btn", type: "button", onclick: () => { close(); dailyForm(d.at); } }, icon("plus"), "Shu kunga savdo qo'shish"),
+      h("h2", { class: "sec", text: "Shu kungi amallar" }),
+      h("div", { onclick: () => close() }, opsList(list, { byDay: false }))));
+  }
+
+  // ---------- hisobot: kun yoki oy (oylik hisob — dollarda) ----------
+  const REPORT_HOUR = 18, LOW_STOCK = 5, LS_REPORT = "hisob.report.shown.v1";
+  const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+  function reportSheet(dayTs, startMode) {
+    let mode = startMode || "day", day = dayStart(dayTs || Date.now());
+    const now0 = new Date();
+    let month = `${now0.getFullYear()}-${pad(now0.getMonth() + 1)}`;
+    const body = h("div", { class: "stack" });
+    const seg = h("div", { class: "seg t-ombor", role: "radiogroup", "aria-label": "Hisobot davri" });
+    const date = dateIn(day), monthIn = h("input", { type: "month", value: month, max: month });
+    date.addEventListener("change", () => { if (date.value) { day = dayStart(new Date(date.value + "T12:00").getTime()); draw(); } });
+    monthIn.addEventListener("change", () => { if (monthIn.value) { month = monthIn.value; draw(); } });
+    let shareText = "";
+    function range() {
+      if (mode === "day") return [day, day + 86400000];
+      const [y, m] = month.split("-").map(Number);
+      return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()];
+    }
+    function draw() {
+      seg.replaceChildren(
+        h("button", { type: "button", role: "radio", "aria-checked": String(mode === "day"), text: "Kunlik", onclick: () => { mode = "day"; draw(); } }),
+        h("button", { type: "button", role: "radio", "aria-checked": String(mode === "month"), text: "Oylik ($)", onclick: () => { mode = "month"; draw(); } }));
+      const [from, to] = range(), s = period(from, to), isM = mode === "month";
+      const [y, m] = month.split("-").map(Number);
+      const title = isM ? `${MONTHS[m - 1]} ${y}` : dshow(day);
+      const sold = [...s.sold.values()].sort((a, b) => b.sum - a.sum);
+      const prods = productsSorted(), rate = curRate(), sv = stockValue(), B = balances(), cash = cashBalance();
+      let custDebt = 0, firmDebt = 0;
+      for (const v of B.c.values()) if (v > 0.5) custDebt += v;
+      for (const v of B.f.values()) if (v > 0.005) firmDebt += v;
+      const out = prods.filter((p) => N(p.qty) <= 0), low = prods.filter((p) => N(p.qty) > 0 && N(p.qty) <= LOW_STOCK), left = prods.filter((p) => N(p.qty) > 0);
+      const rowT = (label, text, cls) => [h("span", { text: label }), h("b", { class: cls || null, text })];
+      const table = (head, rows, foot) => h("table", { class: "items" },
+        h("thead", {}, h("tr", {}, head.map((x, i) => h("th", { class: i ? "r" : null, text: x })))),
+        h("tbody", {}, rows.map((r) => h("tr", {}, r.map((x, i) => h("td", { class: i ? "r" : null, text: x }))))),
+        foot ? h("tfoot", {}, h("tr", {}, foot.map((x, i) => h("th", { class: i ? "r" : null, text: x })))) : null);
+      const both = (somV, usdV) => `${som(somV)} · ${usd(usdV)}`;
+      body.replaceChildren(
+        seg, isM ? fld("Oy", monthIn) : fld("Sana", date),
+        h("p", { class: "hint", text: (isM ? `${title} oyi` : day === dayStart() ? "Bugun, soat " + tshow(Date.now()) + " holatiga" : title + " kuni") + ` · qarzlar, kassa va ombor — hozirgi holat · kurs ${num(rate)}` }),
+        h("h2", { class: "sec", text: "Savdo" }),
+        h("div", { class: "totals" },
+          rowT("Jami savdo", isM ? usd(s.salesUsd) : som(s.allSales), "big"),
+          rowT(isM ? "So'mda" : "Dollarda", isM ? som(s.allSales) : usd(s.salesUsd)),
+          rowT("Dona sotuv", som(s.scan)), rowT("Summa bilan kiritilgan", som(s.retail)), rowT("Optom va nasiya", som(s.sales)),
+          rowT("Tovar foydasi", isM ? `${usd(s.profitUsd)} · ${som(s.profit)}` : `${som(s.profit)} · ${usd(s.profitUsd)}`, "plus")),
+        h("h2", { class: "sec", text: "Kassa" }),
+        h("div", { class: "totals" },
+          rowT("So'm: kirdi / chiqdi", `+${num(s.inSom)} / −${num(s.outSom)}`),
+          rowT("Dollar: kirdi / chiqdi", `+${usd(s.inUsd)} / −${usd(s.outUsd)}`),
+          rowT("Kassada hozir", `${som(cash.som)} · ${usd(cash.usd)}`, "plus")),
+        h("h2", { class: "sec", text: "Firmalar va nasiya" }),
+        h("div", { class: "totals" },
+          rowT("Yuk keldi", usd(s.kirimUsd)), rowT("Firmaga berildi", usd(s.toFirmUsd), s.toFirmUsd ? "minus" : ""),
+          rowT("Firmalarga qarzimiz (hozir)", usd(firmDebt), firmDebt ? "debt" : ""),
+          rowT("Nasiyaga ketdi", som(s.newDebt), s.newDebt ? "debt" : ""), rowT("Nasiya yig'ildi", som(s.collected)),
+          rowT("Mijozlar nasiyasi (hozir)", both(custDebt, custDebt / rate), custDebt ? "debt" : "")),
+        h("h2", { class: "sec", text: `Sotilgan tovarlar (${sold.length} xil)` }),
+        sold.length ? table(["Tovar", "Soni", "Summa"], sold.map((x) => [x.name, num(x.qty), num(x.sum)]), ["Jami", num(sold.reduce((a, x) => a + x.qty, 0)), num(sold.reduce((a, x) => a + x.sum, 0))])
+          : emptyBox(s.retail ? "Tovarlar ro'yxatisiz faqat summa kiritilgan" : "Bu davrda tovar sotilmagan"),
+        h("h2", { class: "sec", text: "Ombordagi yuklar" }),
+        h("div", { class: "stats t-ombor" }, stat("Xil tovar", num(left.length)), stat("Jami miqdor", num(sv.q)), stat("Tannarxda", usd(sv.usd), true)),
+        h("div", { class: "totals" }, rowT("Tannarxda qiymati", both(sv.cost, sv.usd)), rowT("Sotish narxida qiymati", both(sv.sell, sv.sell / rate)), rowT("Kutilgan foyda", both(sv.sell - sv.cost, (sv.sell - sv.cost) / rate), "plus")),
+        out.length ? h("h2", { class: "sec minus", text: `Tugagan tovarlar (${out.length})` }) : null,
+        out.length ? table(["Tovar", "Qoldiq"], out.map((p) => [p.name, num(p.qty)])) : null,
+        low.length ? h("h2", { class: "sec debt", text: `Kam qolgan — ${LOW_STOCK} tadan kam (${low.length})` }) : null,
+        low.length ? table(["Tovar", "Qoldiq"], low.map((p) => [p.name, num(p.qty) + " " + (p.unit || "dona")])) : null,
+        h("h2", { class: "sec", text: "Nimalar qoldi" }),
+        left.length ? table(["Tovar", "Qoldiq", "Tannarxda"], left.map((p) => [p.name, num(p.qty) + " " + (p.unit || "dona"), usd(N(p.qty) * costUsdOf(p, rate))]), ["Jami", num(sv.q), usd(sv.usd)])
+          : emptyBox("Ombor bo'sh"),
+        h("button", { class: "btn primary t-ombor", type: "button", onclick: share }, "Hisobotni ulashish (Telegram va boshqalar)"));
+      const L = [`${isM ? "OYLIK" : "KUN"} HISOBOTI — ${title}`, `Kurs: 1 $ = ${num(rate)} so'm`, "",
+        `Jami savdo: ${som(s.allSales)} (${usd(s.salesUsd)})`, `  dona: ${som(s.scan)}`, `  summa bilan: ${som(s.retail)}`, `  optom va nasiya: ${som(s.sales)}`,
+        `Tovar foydasi: ${usd(s.profitUsd)} (${som(s.profit)})`, "",
+        `Kassa: so'm +${num(s.inSom)} / −${num(s.outSom)}, dollar +${usd(s.inUsd)} / −${usd(s.outUsd)}`, `Kassada hozir: ${som(cash.som)}, ${usd(cash.usd)}`, "",
+        `Yuk keldi: ${usd(s.kirimUsd)}`, `Firmaga berildi: ${usd(s.toFirmUsd)}`, `Firmalarga qarzimiz: ${usd(firmDebt)}`,
+        `Nasiyaga ketdi: ${som(s.newDebt)}`, `Nasiya yig'ildi: ${som(s.collected)}`, `Mijozlar nasiyasi: ${som(custDebt)}`];
+      if (sold.length) L.push("", "Sotilgan tovarlar:", ...sold.map((x) => `- ${x.name}: ${num(x.qty)} ta, ${som(x.sum)}`));
+      L.push("", `Ombordagi yuklar: ${left.length} xil, ${num(sv.q)} dona`, `Tannarxda: ${usd(sv.usd)} (${som(sv.cost)})`, `Sotish narxida: ${som(sv.sell)}`);
+      if (out.length) L.push("", "Tugagan:", ...out.map((p) => "- " + p.name));
+      if (low.length) L.push("", "Kam qolgan:", ...low.map((p) => `- ${p.name}: ${num(p.qty)}`));
+      if (left.length) L.push("", "Qoldiq:", ...left.map((p) => `- ${p.name}: ${num(p.qty)} ${p.unit || "dona"}`));
+      shareText = L.join("\n");
+    }
+    async function share() {
+      try { if (navigator.share) { await navigator.share({ title: "Hisobot", text: shareText }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+      try { await navigator.clipboard.writeText(shareText); toast("Hisobot nusxalandi — Telegramga joylashtiring"); } catch { toast("Nusxalab bo'lmadi"); }
+    }
+    draw();
+    openSheet("Hisobot", "t-ombor", body);
+  }
+  // Har kuni soat 18:00 da (yoki 18:00 dan keyin birinchi ochilganda) hisobot o'zi ochiladi — kuniga bir marta.
+  let loaded = false;
+  function checkReport() {
+    if (!loaded || new Date().getHours() < REPORT_HOUR) return;
+    const today = dstr(Date.now());
+    if (lsGet(LS_REPORT, "") === today) return;
+    if (document.querySelector(".sheet-wrap")) return; // forma ochiq bo'lsa, yopilgandan keyin ko'rsatamiz
+    lsSet(LS_REPORT, today);
+    reportSheet();
+    toast("Soat 18:00 — kun yakuni hisoboti");
+  }
+  setInterval(checkReport, 20000);
+
+  // ---------- op details / delete ----------
+  function opSheet(o) {
+    const T = TYPES[o.type], r = opRate(o), isK = o.type === "kirim", kUsd = isK && o.cur === "USD";
+    const pf = (v) => (kUsd ? usd(v) : num(v)); // yuk (yangi) — dollarda, qolganlari so'mda
+    const kids = [h("dl", { class: "kv" },
+      h("dt", { text: "Turi" }), h("dd", { text: typeLabel(o) }),
+      T.party !== "none" ? h("dt", { text: T.party === "firm" ? "Firma" : "Mijoz" }) : null, T.party !== "none" ? h("dd", { text: partyName(o) }) : null,
+      h("dt", { text: "Sana" }), h("dd", { text: dshow(o.at) + " " + tshow(o.at) }),
+      h("dt", { text: "Kurs" }), h("dd", { text: `1 $ = ${num(r)} so'm` + (o.rate ? "" : " (o'sha kungi)") }),
+      o.payCur ? h("dt", { text: "To'lov" }) : null, o.payCur ? h("dd", { text: money(o.payAmount, o.payCur) }) : null,
+      o.note ? h("dt", { text: "Izoh" }) : null, o.note ? h("dd", { text: o.note }) : null)];
+    if (o.items && o.items.length) {
+      kids.push(h("table", { class: "items" },
+        h("thead", {}, h("tr", {}, h("th", { text: "Tovar" }), h("th", { class: "r", text: "Soni" }), h("th", { class: "r", text: isK ? "Tannarx" : "Narxi" }), h("th", { class: "r", text: "Summa" }))),
+        h("tbody", {}, o.items.map((i) => h("tr", {}, h("td", { text: i.name }), h("td", { class: "r", text: num(i.qty) }), h("td", { class: "r", text: pf(i.price) }), h("td", { class: "r", text: pf(i.qty * i.price) }))))));
+      const sale = o.type === "sotuv" || o.type === "chakana", ch = o.type === "chakana";
+      if (ch && o.items[0] && o.items[0].serial) kids.push(h("p", { class: "hint", text: "Seriya raqami: " + o.items[0].serial }));
+      if (isK) {
+        const k = kirimUsd(o);
+        kids.push(h("div", { class: "totals" }, h("span", { text: "Jami" }), h("b", { class: "big", text: usd(k.total) }),
+          h("span", { text: "To'landi" }), h("b", { text: usd(k.paid) }), h("span", { text: "Qarzga" }), h("b", { class: k.total - k.paid > 0.004 ? "debt" : null, text: usd(k.total - k.paid) })));
+      } else {
+        const debt = N(o.total) - N(o.paid);
+        let pUsd = 0; if (sale) for (const i of o.items) pUsd += N(i.qty) * (N(i.price) / r - itemCostUsd(i, r));
+        kids.push(h("div", { class: "totals" },
+          h("span", { text: "Jami" }), h("b", { class: "big", text: som(o.total) }), h("span", { text: "Dollarda" }), h("b", { text: usd(N(o.total) / r) }),
+          ch ? null : h("span", { text: "To'landi" }), ch ? null : h("b", { text: som(o.paid) }),
+          ch ? null : h("span", { text: "Nasiyaga" }), ch ? null : h("b", { class: debt > 0 ? "debt" : null, text: som(debt) }),
+          sale ? h("span", { text: "Foyda" }) : null, sale ? h("b", { class: "plus", text: `${usd(pUsd)} · ${som(pUsd * r)}` }) : null));
+      }
+    } else kids.push(h("div", { class: "totals" }, h("span", { text: "Summa" }), h("b", { class: "big", text: opMoneyText(o) }),
+      o.type === "tolov" ? h("span", { text: "Firmaga qarzdan" }) : null, o.type === "tolov" ? h("b", { text: "−" + usd(firmAmountUsd(o)) }) : null,
+      o.type === "yigim" && o.payCur === "USD" ? h("span", { text: "Nasiyadan" }) : null, o.type === "yigim" && o.payCur === "USD" ? h("b", { text: "−" + som(o.amount) }) : null));
+    const party = T.party === "firm" ? o.firmId : T.party === "cust" ? o.customerId : null;
+    if (party) kids.push(h("button", { class: "btn", type: "button", onclick: () => { close(); switchTab(T.party === "firm" ? "firma" : "nasiya"); openParty(T.party, party); } }, T.party === "firm" ? "Firma sahifasini ochish" : "Mijoz sahifasini ochish"));
+    let armed = false;
+    const delBtn = h("button", { class: "btn danger", type: "button", onclick: () => {
+      if (!armed) { armed = true; delBtn.textContent = o.items ? "Ha, o'chirish (ombor qoldig'i qaytariladi)" : "Ha, o'chirish"; return; }
+      const ch = [{ coll: "ops", id: o.id, del: true }];
+      for (const i of o.items || []) {
+        const pid = idFor(i.code); if (!D.products.has(pid)) continue;
+        if (o.type === "kirim") ch.push({ coll: "products", id: pid, merge: true, set: { updatedAt: Date.now() }, inc: { qty: -N(i.qty) } });
+        if (o.type === "sotuv" || o.type === "chakana") ch.push({ coll: "products", id: pid, merge: true, set: { updatedAt: Date.now() }, inc: { qty: N(i.qty), soldCount: -N(i.qty) } });
+      }
+      save(ch); close(); toast("O'chirildi");
+    } }, "O'chirish");
+    kids.push(h("p", { class: "hint", text: "Xato kiritilgan bo'lsa, o'chirib qaytadan kiriting." }), delBtn);
+    const close = openSheet(typeLabel(o), typeCls(o), h("div", { class: "stack" }, kids));
+  }
+
+  // ---------- product sheet ----------
+  function productSheet(p) {
+    const isNew = !p, rate = curRate();
+    const name = h("input", { type: "text", value: p ? p.name || "" : "", placeholder: "Masalan: Coca-Cola 1.5 L" });
+    const code = h("input", { type: "text", value: p ? p.code : "", placeholder: "Bo'lmasa avtomatik beriladi", readonly: p ? true : null });
+    const unit = h("select", {}, UNITS.map((u) => h("option", { value: u, text: u }))); unit.value = (p && p.unit) || "dona";
+    const cost = numIn(p && costUsdOf(p, rate) ? r2(costUsdOf(p, rate)) : ""), price = numIn(p ? p.price || "" : ""), qty = numIn(p ? N(p.qty) : "");
+    const cat = h("input", { type: "text", value: p ? p.category || "" : "" });
+    const info = h("p", { class: "hint" }), err = h("p", { class: "err" });
+    const showInfo = () => { const cs = N(cost.value) * rate, s = N(price.value); info.textContent = cs ? `Tannarx ≈ ${som(cs)} (kurs ${num(rate)})` + (s ? ` · ustama ${Math.round((s - cs) / cs * 100)}%` : "") : ""; };
+    cost.addEventListener("input", showInfo); price.addEventListener("input", showInfo);
+    const form = h("form", { class: "stack" },
+      fld("Nomi *", name), fld("Shtrix-kod", code),
+      h("div", { class: "grid2" }, fld("Tannarx, $", cost), fld("Sotish narxi, so'm", price)), info,
+      h("div", { class: "grid2" }, fld(isNew ? "Boshlang'ich qoldiq" : "Qoldiq (sanoq)", qty), fld("Birligi", unit)),
+      fld("Toifa", cat),
+      !isNew ? h("p", { class: "hint", text: `Sotilgan: ${num(p.soldCount || 0)} · Qoldiqni faqat sanoqdan keyin to'g'rilang — yuk kelishi va sotuv avtomatik hisoblanadi.` }) : null,
+      err, h("button", { class: "btn primary", type: "submit", text: isNew ? "Omborga qo'shish" : "Saqlash" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nm = name.value.trim(); if (!nm) { err.textContent = "Nomini kiriting"; return; }
+      const now = Date.now(), cu = r2(cost.value);
+      const set = { name: nm, unit: unit.value, costUsd: cu, cost: Math.round(cu * rate), price: Math.round(N(price.value)), qty: N(qty.value), category: cat.value.trim(), updatedAt: now };
+      if (!isNew && N(p.price) !== set.price) Object.assign(set, { prevPrice: N(p.price), priceAt: now });
+      if (isNew) {
+        const c = code.value.trim() || "D" + now.toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
+        if (D.products.has(idFor(c))) { err.textContent = "Bu shtrix-kod bilan tovar allaqachon bor"; return; }
+        save([{ coll: "products", id: idFor(c), set: { code: c, note: "", serial: false, createdAt: now, scanCount: 0, soldCount: 0, ...set } }]);
+      } else save([{ coll: "products", id: idFor(p.code), merge: true, set }]);
+      close(); toast("Saqlandi");
+    });
+    showInfo();
+    const close = openSheet(isNew ? "Yangi tovar" : "Tovar", "t-ombor", form);
+  }
+
+  // ---------- tabs ----------
+  function switchTab(t) {
+    state.tab = t;
+    document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    for (const k of ["home", "narx", "ombor", "nasiya", "firma"]) $("#v-" + k).hidden = k !== t;
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.tab === state.tab) { state.cust = null; state.firm = null; renderNasiya(); renderFirma(); }
+    switchTab(b.dataset.tab);
+  }));
+  $("#btn-daily").addEventListener("click", () => dailyForm());
+  $("#btn-report").addEventListener("click", () => reportSheet());
+  $("#btn-new-product").addEventListener("click", () => productSheet(null));
+  $("#btn-collect").addEventListener("click", () => moneyForm("yigim", null));
+  $("#btn-new-customer").addEventListener("click", () => partyForm("cust", null));
+  $("#btn-kirim").addEventListener("click", () => kirimForm(null));
+  $("#btn-pay").addEventListener("click", () => moneyForm("tolov", null));
+  $("#btn-new-firm").addEventListener("click", () => partyForm("firm", null));
+  $("#ombor-search").addEventListener("input", renderOmbor);
+  $("#narx-search").addEventListener("input", renderNarx);
+  $("#btn-bulk").addEventListener("click", bulkSheet);
+  $("#nasiya-search").addEventListener("input", renderNasiya);
+  document.querySelectorAll("#nasiya-filter button").forEach((b) => b.addEventListener("click", () => { state.nfilter = b.dataset.f; renderNasiya(); }));
+  $("#join-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const s = $("#join-code").value.trim(), m = s.match(/#o-([A-Za-z0-9]{20,40})$/), id = m ? m[1] : OMBOR_RE.test(s) ? s : "";
+    if (!id) { toast("Ombor kodi noto'g'ri"); return; }
+    lsSet(LS_OMBOR, id); location.reload();
+  });
+
+  // ---------- sinov ma'lumotlari (?demo) ----------
+  function seedDemo() {
+    const now = Date.now(), day = 86400000;
+    [12780, 12800, 12830, 12850].forEach((rate, i) => { const date = dstr(now - (3 - i) * day); D.kurs.set(date, { date, rate, source: "cbu", at: now - (3 - i) * day }); });
+    // [nomi, tannarx $, sotish so'm, qoldiq]
+    const P = [["Coca-Cola 1.5 L", 0.7, 11000, 120], ["Fanta 1 L", 0.55, 8500, 80], ["Choy Ahmad 100 g", 1.4, 22000, 40], ["Shakar 1 kg", 0.95, 12500, 200]];
+    P.forEach(([name, costUsd, price, qty], i) => { const code = "478000000" + i; D.products.set(idFor(code), { code, name, costUsd, cost: Math.round(costUsd * 12850), price, qty, unit: "dona", soldCount: 0 }); });
+    D.firms.set("f1", { id: "f1", name: "Coca-Cola Ichimliklar", phone: "+998 71 200 00 00" });
+    D.customers.set("m1", { id: "m1", name: "Akmal aka (Chilonzor)", phone: "+998 90 111 22 33" });
+    D.customers.set("m2", { id: "m2", name: "Dilshod market", phone: "+998 93 444 55 66" });
+    const op = (o) => D.ops.set(o.id, o);
+    op({ id: "k0", type: "kassa", cur: "UZS", amount: 2000000, note: "Boshlang'ich qoldiq", rate: 12780, at: now - 3 * day - 1000 });
+    op({ id: "k1", type: "kassa", cur: "USD", amount: 300, note: "Boshlang'ich qoldiq", rate: 12780, at: now - 3 * day - 900 });
+    op({ id: "o1", type: "kirim", cur: "USD", rate: 12780, firmId: "f1", items: [{ code: "4780000000", name: "Coca-Cola 1.5 L", qty: 120, price: 0.7 }], totalUsd: 84, paidUsd: 40, payCur: "USD", payAmount: 40, at: now - 3 * day });
+    op({ id: "o2", type: "sotuv", kind: "nasiya", customerId: "m1", rate: 12800, items: [{ code: "4780000000", name: "Coca-Cola 1.5 L", qty: 24, price: 11000, costUsd: 0.7 }], total: 264000, paid: 100000, at: now - 2 * day });
+    op({ id: "o3", type: "yigim", customerId: "m1", amount: 50000, payCur: "UZS", payAmount: 50000, rate: 12830, at: now - day });
+    op({ id: "o4", type: "sotuv", customerId: "m2", rate: 12850, items: [{ code: "4780000003", name: "Shakar 1 kg", qty: 20, price: 12500, costUsd: 0.95 }], total: 250000, paid: 250000, at: now - 3600000 });
+    op({ id: "o5", type: "tolov", firmId: "f1", payCur: "UZS", payAmount: 257000, amountUsd: 20, rate: 12850, at: now - 1800000 });
+    op({ id: "o6", type: "kunlik", amount: 1850000, rate: 12830, at: now - day });
+    op({ id: "o8", type: "chakana", rate: 12850, items: [{ code: "4780000002", name: "Choy Ahmad 100 g", qty: 1, price: 22000, costUsd: 1.4 }], total: 22000, paid: 22000, at: now - 600000 });
+    op({ id: "o9", type: "chakana", rate: 12850, items: [{ code: "4780000002", name: "Choy Ahmad 100 g", qty: 1, price: 22000, costUsd: 1.4 }], total: 22000, paid: 22000, at: now - 300000 });
+    op({ id: "o10", type: "chakana", rate: 12850, items: [{ code: "4780000001", name: "Fanta 1 L", qty: 1, price: 8500, costUsd: 0.55 }], total: 8500, paid: 8500, at: now - 120000 });
+    D.products.get(idFor("4780000002")).qty = 3; // "kam qolgan" ko'rinishi uchun
+    D.products.get(idFor("4780000001")).qty = 0; // "tugagan" ko'rinishi uchun
+    op({ id: "o7", type: "kunlik", amount: 2100000, rate: 12800, at: now - 2 * day });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

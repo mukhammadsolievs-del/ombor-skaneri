@@ -177,7 +177,8 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
 <div class="app">
   <header class="top">
-    <h1>Ombor skaneri</h1>
+    <a href="index.html" aria-label="Sotuv sahifasiga qaytish" style="color:inherit;text-decoration:none;font-weight:600;font-size:14px;padding:6px 10px 6px 0;white-space:nowrap">‹ Sotuv</a>
+    <h1 style="margin-right:auto">Skaner</h1>
     <div class="sync"><span class="dot" id="sync-dot"></span><span id="sync-text">Yuklanmoqda…</span></div>
   </header>
 
@@ -230,7 +231,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
     <!-- OMBOR -->
     <section class="view" id="view-stock" hidden>
-      <a class="btn primary" href="hisob.html" style="text-decoration:none">Do'kon hisobi: optom, nasiya, firma →</a>
+      <a class="btn primary" href="index.html" style="text-decoration:none">← Sotuv sahifasiga qaytish</a>
       <div class="stats">
         <div class="stat"><b id="st-items">0</b><span>Mahsulot turi</span></div>
         <div class="stat"><b id="st-qty">0</b><span>Jami miqdor</span></div>
@@ -285,17 +286,43 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   const LS_LOG = "ombor.log.v1";
   const LS_OMBOR = "ombor.id.v1";
 
-  // Umumiy ombor (Firebase Firestore). Firebase konsolidagi "Web app" sozlamasini shu yerga qo'ying.
-  // null bo'lsa, ma'lumotlar faqat shu telefonda saqlanadi.
-  const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAMx6kQaK2C5oke71AH6gXV4wFRRDgd21M",
-    authDomain: "ombor-skaner.firebaseapp.com",
-    projectId: "ombor-skaner",
-    storageBucket: "ombor-skaner.firebasestorage.app",
-    messagingSenderId: "101026385203",
-    appId: "1:101026385203:web:0b063e83a7404ef527c246",
-  };
-  const FB_VER = "10.12.2";
+  // Umumiy ombor: /api (Netlify funksiyasi) в†’ Neon PostgreSQL bazasi. Telefon har 5 soniyada yangilanishlarni oladi.
+  // false bo'lsa, ma'lumotlar faqat shu telefonda saqlanadi.
+  const REMOTE = true;
+  function remoteDb(oid, colls, onDocs, onStatus) {
+    let since = 0, seq = 0, timer = null, running = false, again = false, queue = Promise.resolve();
+    async function call(path, opts = {}) {
+      const r = await fetch("/api/" + path, { ...opts, cache: "no-store", headers: { "x-ombor": oid, "content-type": "application/json" } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; throw e; }
+      return j;
+    }
+    async function tick() {
+      if (running) { again = true; return; }
+      running = true; clearTimeout(timer);
+      const mySeq = seq;
+      try {
+        const r = await call(`sync?since=${since}&colls=${colls.join(",")}`);
+        // yozuv yuborilayotgan paytda kelgan javob eskirgan bo'lishi mumkin вЂ” tashlab yuboramiz
+        if (mySeq === seq) { onDocs(r.docs || [], since === 0); since = Math.max(1, Number(r.now) - 10000); onStatus("cloud"); }
+        else again = true;
+      } catch (e) { onStatus("error", e); }
+      running = false;
+      if (again) { again = false; timer = setTimeout(tick, 150); }
+      else timer = setTimeout(tick, document.hidden ? 30000 : 5000);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+    tick();
+    return {
+      write(changes) {
+        seq++;
+        const p = queue.then(() => call("write", { method: "POST", body: JSON.stringify({ changes }) }));
+        queue = p.catch(() => {});
+        p.then(() => { seq++; tick(); }, () => { seq++; since = 0; tick(); }); // xato bo'lsa вЂ” hammasini qaytadan yuklaymiz
+        return p;
+      },
+    };
+  }
   const OMBOR_RE = /^[A-Za-z0-9]{20,40}$/;
 
   function loadScript(src) {
@@ -365,7 +392,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const exp = out["17"] && /^\d{6}$/.test(out["17"]) ? `${out["17"].slice(4, 6) === "00" ? "" : out["17"].slice(4, 6) + "."}${out["17"].slice(2, 4)}.20${out["17"].slice(0, 2)}` : "";
     return { gtin, serial: (out["21"] || "").trim(), batch: (out["10"] || "").trim(), expiry: exp };
   }
-  const num = (n) => (Number(n) || 0).toLocaleString("ru-RU").replace(/,/g, " ");
+  const num = (n) => (Number(n) || 0).toLocaleString("ru-RU").replace(/[  ]/g, " ");
   function when(ts) {
     if (!ts) return "—";
     const d = new Date(ts), p = (x) => String(x).padStart(2, "0");
@@ -402,13 +429,15 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
 
   // ---------- storage: shared cloud db when available, otherwise this phone ----------
   const store = {
-    map: new Map(), units: new Map(), db: null, col: null, ucol: null, root: null, mode: "local", chains: new Map(),
+    map: new Map(), units: new Map(), db: null, remote: null, mode: "local", chains: new Map(),
     // Do'kon hisobi uchun: har bir sotuv umumiy "ops" ro'yxatiga yoziladi (kun yakuni hisoboti shu yerdan olinadi)
-    opsCol() { return this.mode === "firebase" ? this.root.collection("ops") : this.mode === "cloud" ? this.db.collection("ops") : null; },
+    // remote rejimida ham eski .doc(id).set()/.delete() chaqiruvlari ishlashi uchun kichik moslashtirgich
+    shim(coll) { const r = this.remote; return { doc: (id) => ({ set: (d) => r.write([{ coll, id, set: d }]), delete: () => r.write([{ coll, id, del: true }]) }) }; },
+    opsCol() { return this.mode === "remote" ? this.shim("ops") : this.mode === "cloud" ? this.db.collection("ops") : null; },
     addOp(op) { const c = this.opsCol(); if (c) c.doc(op.id).set(op).catch(() => {}); },
     removeOp(id) { const c = this.opsCol(); if (c && id) c.doc(id).delete().catch(() => {}); },
-    ref(id) { return this.mode === "firebase" ? this.col.doc(id) : this.db.collection("products").doc(id); },
-    uref(id) { return this.mode === "firebase" ? this.ucol.doc(id) : this.db.collection("units").doc(id); },
+    ref(id) { return this.mode === "remote" ? this.shim("products").doc(id) : this.db.collection("products").doc(id); },
+    uref(id) { return this.mode === "remote" ? this.shim("units").doc(id) : this.db.collection("units").doc(id); },
     watchUnits(col) {
       col.onSnapshot((snap) => {
         const m = new Map();
@@ -421,7 +450,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
       for (const u of lsGet(LS_UNITS, [])) if (u && u.code && u.serial) this.units.set(unitId(u.code, u.serial), u);
       setSync("local");
       renderAll();
-      if (!(window.claude && typeof window.claude.use === "function")) { if (FIREBASE_CONFIG) await this.initFirebase(); return; }
+      if (!(window.claude && typeof window.claude.use === "function")) { if (REMOTE) await this.initRemote(); return; }
       let db = null;
       try { db = await window.claude.use("db"); } catch {}
       if (!db) return;
@@ -437,41 +466,34 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
         renderAll();
       }, (e) => { clearTimeout(timer); setSync("error"); toast("Ombor bilan aloqa uzildi: " + (e && e.code || "")); });
     },
-    async initFirebase() {
+    async initRemote() {
       const oid = omborId();
       if (!oid) { setSync("nojoin"); $("#join").hidden = false; return; }
-      try {
-        await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
-        await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore-compat.js`);
-      } catch { setSync("error"); toast("Umumiy omborga ulanib bo'lmadi. Internetni tekshirib, sahifani yangilang."); return; }
-      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-      const fs = firebase.firestore();
-      try { await fs.enablePersistence({ synchronizeTabs: true }); } catch {}
       const local = this.all();
-      this.root = fs.collection("omborlar").doc(oid);
-      this.col = this.root.collection("products");
-      this.ucol = fs.collection("omborlar").doc(oid).collection("units");
-      this.mode = "firebase"; this.map = new Map(); this.units = new Map();
-      this.watchUnits(this.ucol);
+      this.mode = "remote"; this.map = new Map(); this.units = new Map();
       setSync("loading"); renderAll(); showShare(oid);
       const timer = setTimeout(() => setSync("slow"), 10000);
-      let migrated = false;
-      this.col.onSnapshot({ includeMetadataChanges: true }, (snap) => {
-        const m = new Map();
-        for (const d of snap.docs) { const p = d.data(); if (p && p.code) m.set(d.id, p); }
-        this.map = m;
-        if (!snap.metadata.fromCache) {
-          clearTimeout(timer); setSync("cloud");
-          // shu telefonda oldin saqlangan mahsulotlarni umumiy omborga bir marta ko'chirish
-          if (!migrated && local.length && !lsGet("ombor.migrated." + oid, false)) {
-            migrated = true; lsSet("ombor.migrated." + oid, true);
-            const add = local.filter((p) => !m.has(idFor(p.code)));
-            add.forEach((p) => this.put(p).catch(() => {}));
-            if (add.length) toast(`${add.length} ta mahsulot umumiy omborga ko'chirildi`);
-          }
+      let migrated = false, errShown = false;
+      this.remote = remoteDb(oid, ["products", "units"], (docs, full) => {
+        if (full) { this.map = new Map(); this.units = new Map(); }
+        for (const d of docs) {
+          const m = d.coll === "products" ? this.map : this.units, x = d.data;
+          if (d.deleted) m.delete(d.id);
+          else if (x && x.code && (d.coll === "products" || x.serial)) m.set(d.id, x);
+        }
+        clearTimeout(timer); errShown = false;
+        // shu telefonda oldin saqlangan mahsulotlarni umumiy omborga bir marta ko'chirish
+        if (!migrated && local.length && !lsGet("ombor.migrated." + oid, false)) {
+          migrated = true; lsSet("ombor.migrated." + oid, true);
+          const add = local.filter((p) => !this.map.has(idFor(p.code)));
+          add.forEach((p) => this.put(p).catch(() => {}));
+          if (add.length) toast(`${add.length} ta mahsulot umumiy omborga ko'chirildi`);
         }
         renderAll();
-      }, (e) => { clearTimeout(timer); setSync("error"); toast("Umumiy ombor bilan aloqa uzildi: " + (e && e.code || "")); });
+      }, (s, e) => {
+        setSync(s);
+        if (s === "error" && !errShown) { errShown = true; toast("Umumiy ombor bilan aloqa yo'q" + (e && e.status >= 500 ? ": " + e.message : " вЂ” internetni tekshiring")); }
+      });
     },
     get(code) { return this.map.get(idFor(code)) || null; },
     all() { return [...this.map.values()]; },
@@ -535,7 +557,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
   async function handleCode(raw, format) {
     let code = String(raw || "").trim();
     if (!code) return;
-    const joinId = FIREBASE_CONFIG && extractOmbor(code);
+    const joinId = REMOTE && extractOmbor(code);
     if (joinId && /#o-/.test(code)) {
       if (joinId === lsGet(LS_OMBOR, "")) { toast("Bu telefon allaqachon shu omborga ulangan"); return; }
       toast("Omborga ulanmoqda…"); joinOmbor(joinId); return;
@@ -599,7 +621,7 @@ nav.tabs button[aria-selected=true] { color: var(--accent); }
     const cur = store.get(code); if (!cur) return null;
     const now = Date.now();
     const price = Math.round(Number(cur.price) || 0), opId = "o-" + now.toString(36) + Math.random().toString(36).slice(2, 8);
-    store.addOp({ id: opId, type: "chakana", items: [{ code, name: cur.name || "", qty: 1, price, cost: Number(cur.cost) || 0, ...(serial ? { serial } : {}) }], total: price, paid: price, note: "", at: now, createdAt: now });
+    store.addOp({ id: opId, type: "chakana", items: [{ code, name: cur.name || "", qty: 1, price, cost: Number(cur.cost) || 0, costUsd: Number(cur.costUsd) || 0, ...(serial ? { serial } : {}) }], total: price, paid: price, note: "", at: now, createdAt: now });
     const u = { ...cur, qty: Math.max(0, (Number(cur.qty) || 0) - 1), soldCount: (Number(cur.soldCount) || 0) + 1, lastSold: now, updatedAt: now };
     const entry = { code, at: now, status: "sold", name: cur.name || "" };
     addLog(entry);

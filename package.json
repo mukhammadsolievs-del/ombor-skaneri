@@ -1,0 +1,16 @@
+{
+  "name": "ombor-skaneri",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/dev.mjs",
+    "dev:local": "node scripts/dev.mjs --local",
+    "test": "node scripts/api-test.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}
